@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.unsupportedpastels.hermesandroid.update.ForkUpdate
 import com.unsupportedpastels.hermesandroid.update.ForkUpdater
+import com.unsupportedpastels.hermesandroid.update.UpdateAvailability
 import java.io.File
 import kotlinx.coroutines.launch
 
