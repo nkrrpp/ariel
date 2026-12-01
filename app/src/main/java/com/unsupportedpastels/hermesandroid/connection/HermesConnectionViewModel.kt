@@ -234,6 +234,8 @@ class HermesConnectionViewModel(
     private val connectionCoordinator = ConnectionCoordinator()
     private val sessionControllerRegistry = PerSessionControllerRegistry()
     private val queuedSubmissions = mutableSetOf<ControllerOperation>()
+    /** One debounced cache-tail write per session; a newer turn replaces the pending one. */
+    private val tailPersistJobs = mutableMapOf<DurableSessionId, Job>()
     // Fixed-size stripes bound lock retention; Relay admission is target-wide.
     private val controllerConnectionLocks = List(32) { kotlinx.coroutines.sync.Mutex() }
     private val relayConnectionLock = kotlinx.coroutines.sync.Mutex()
@@ -908,6 +910,31 @@ class HermesConnectionViewModel(
             )
             if (activeOrigin == origin && generation == expectedGeneration) {
                 updateChat(summary.id) { it.copy(transcriptSource = CacheSource.Live) }
+            }
+        }
+    }
+
+    /**
+     * Rewrites the cached tail as a turn lands. The tail used to be written only when the session
+     * was next opened, so the composer's instant paint showed the conversation as of the previous
+     * open — "the old conversation again" until the network answered.
+     */
+    private fun persistTailAfterTurn(durableSessionId: DurableSessionId) {
+        val origin = activeOrigin ?: return
+        val expectedGeneration = generation
+        val profile = owningProfile(durableSessionId)
+        val summary = cachedSummary(durableSessionId) ?: return
+        val messages = mutableSnapshots.value.chatSessions[durableSessionId]?.messages.orEmpty()
+        if (messages.isEmpty()) return
+        tailPersistJobs.remove(durableSessionId)?.cancel()
+        tailPersistJobs[durableSessionId] = viewModelScope.launch {
+            // Coalesce a burst of finished turns into one write; the tail is a hint, not a log.
+            kotlinx.coroutines.delay(1_500L)
+            cacheRepository?.writeTranscript(
+                CacheScope(origin, profile), summary, messages, nowEpochSeconds(),
+            )
+            if (activeOrigin == origin && generation == expectedGeneration) {
+                updateChat(durableSessionId) { it.copy(transcriptSource = CacheSource.Live) }
             }
         }
     }
@@ -5754,6 +5781,7 @@ class HermesConnectionViewModel(
                     }
                     is HermesChatEvent.MessageComplete -> {
                         updateChat(durableSessionId) { it.applyTranscriptEvent(event) }
+                        persistTailAfterTurn(durableSessionId)
                         val billingNotice = event.billing?.let { billing ->
                             ChatBillingNotice(
                                 provider = billing.provider,
