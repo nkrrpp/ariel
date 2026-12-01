@@ -15,8 +15,13 @@ android {
         // versionCode is CI-driven so every Play upload is unique (Play rejects
         // duplicates). Release CI passes VERSION_CODE=${{ github.run_number }};
         // local builds fall back to 1.
-        versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
-        versionName = "0.2.6"
+        //
+        // versionName used to be a hand-edited "0.2.6", so every build claimed the same
+        // version while the store saw new version codes. The fork ships by build, so the
+        // name now carries the build number: CI passes VERSION_NAME=0.1.<run_number>.
+        val buildNumber = System.getenv("VERSION_CODE") ?: "1"
+        versionCode = buildNumber.toInt()
+        versionName = System.getenv("VERSION_NAME") ?: "0.1.$buildNumber"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

@@ -34,21 +34,21 @@ internal fun ComposerSendModeItem(modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text("대기 중 전송", style = MaterialTheme.typography.titleMedium)
+        Text("Sending while busy", style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = mode == BusySendMode.FollowServer,
                 onClick = {
                     scope.launch { repository.saveBusySendMode(BusySendMode.FollowServer) }
                 },
-                label = { Text("서버 설정") },
+                label = { Text("Server default") },
             )
             FilterChip(
                 selected = mode == BusySendMode.Queue,
                 onClick = {
                     scope.launch { repository.saveBusySendMode(BusySendMode.Queue) }
                 },
-                label = { Text("큐") },
+                label = { Text("Queue") },
             )
         }
     }

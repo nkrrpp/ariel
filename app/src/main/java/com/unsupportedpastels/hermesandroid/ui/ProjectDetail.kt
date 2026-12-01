@@ -140,7 +140,7 @@ internal fun ProjectDetailScreen(
                             onDismissRequest = { projectMenuOpen = false },
                         ) {
                             DropdownMenuItem(
-                                text = { Text("이름 변경") },
+                                text = { Text("Rename") },
                                 onClick = {
                                     projectMenuOpen = false
                                     renameDraft = project.label
@@ -148,7 +148,7 @@ internal fun ProjectDetailScreen(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("프로젝트 삭제") },
+                                text = { Text("Delete project") },
                                 onClick = {
                                     projectMenuOpen = false
                                     confirmingProjectDelete = true
@@ -305,13 +305,13 @@ internal fun ProjectDetailScreen(
     if (renamingProject) {
         AlertDialog(
             onDismissRequest = { renamingProject = false },
-            title = { Text("프로젝트 이름 변경") },
+            title = { Text("Rename project") },
             text = {
                 OutlinedTextField(
                     value = renameDraft,
                     onValueChange = { renameDraft = it },
                     singleLine = true,
-                    label = { Text("이름") },
+                    label = { Text("Name") },
                 )
             },
             confirmButton = {
@@ -322,39 +322,39 @@ internal fun ProjectDetailScreen(
                         renamingProject = false
                         sessionActionScope.launch {
                             onRenameProject(name).onFailure { error ->
-                                projectActionError = error.message ?: "이름을 변경하지 못했습니다"
+                                projectActionError = error.message ?: "Could not rename the project"
                             }
                         }
                     },
-                ) { Text("저장") }
+                ) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { renamingProject = false }) { Text("취소") } },
+            dismissButton = { TextButton(onClick = { renamingProject = false }) { Text("Cancel") } },
         )
     }
     if (confirmingProjectDelete) {
         AlertDialog(
             onDismissRequest = { confirmingProjectDelete = false },
-            title = { Text("프로젝트를 삭제할까요?") },
-            text = { Text("${project.label}과 폴더 연결이 사라집니다. 대화는 서버에 남습니다.") },
+            title = { Text("Delete this project?") },
+            text = { Text("${project.label} loses its folder link. Conversations stay on the server.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmingProjectDelete = false
                     sessionActionScope.launch {
                         onDeleteProject().onSuccess { onBack() }.onFailure { error ->
-                            projectActionError = error.message ?: "프로젝트를 삭제하지 못했습니다"
+                            projectActionError = error.message ?: "Could not delete the project"
                         }
                     }
-                }) { Text("삭제") }
+                }) { Text("Delete") }
             },
-            dismissButton = { TextButton(onClick = { confirmingProjectDelete = false }) { Text("취소") } },
+            dismissButton = { TextButton(onClick = { confirmingProjectDelete = false }) { Text("Cancel") } },
         )
     }
     projectActionError?.let { message ->
         AlertDialog(
             onDismissRequest = { projectActionError = null },
-            title = { Text("문제가 발생했습니다") },
+            title = { Text("Something went wrong") },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { projectActionError = null }) { Text("확인") } },
+            confirmButton = { TextButton(onClick = { projectActionError = null }) { Text("OK") } },
         )
     }
 }

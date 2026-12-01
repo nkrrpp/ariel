@@ -18,6 +18,8 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import com.unsupportedpastels.hermesandroid.R
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -50,12 +52,16 @@ internal fun connectionDotColor(state: ConnectionDotState): Color = when (state)
     ConnectionDotState.SignInRequired -> Color(0xFFEA580C)
 }
 
-internal fun connectionDotLabel(state: ConnectionDotState): String = when (state) {
-    ConnectionDotState.Connected -> "Connected"
-    ConnectionDotState.Reconnecting -> "Reconnecting"
-    ConnectionDotState.Disconnected -> "Disconnected"
-    ConnectionDotState.SignInRequired -> "Sign in required"
-}
+/** Localized label; the resource is looked up here so tests read the same English text. */
+@Composable
+internal fun connectionDotLabel(state: ConnectionDotState): String = stringResource(
+    when (state) {
+        ConnectionDotState.Connected -> R.string.connection_connected
+        ConnectionDotState.Reconnecting -> R.string.connection_reconnecting
+        ConnectionDotState.Disconnected -> R.string.connection_disconnected
+        ConnectionDotState.SignInRequired -> R.string.connection_sign_in_required
+    },
+)
 
 /**
  * Connection status as a single dot in the top bar, identical on Home and in a
@@ -69,11 +75,13 @@ internal fun ConnectionDot(
     modifier: Modifier = Modifier,
 ) {
     val label = connectionDotLabel(state)
+    // Semantics blocks are not composable, so the formatted description is resolved here.
+    val description = stringResource(R.string.connection_description, label)
     Box(
         modifier = modifier
             .size(40.dp)
             .clickable(onClick = onClick)
-            .semantics { contentDescription = "Connection: $label" },
+            .semantics { contentDescription = description },
         contentAlignment = androidx.compose.ui.Alignment.Center,
     ) {
         Box(
@@ -118,7 +126,7 @@ internal fun ConnectionStatusSheet(
             connectionError?.takeIf(String::isNotBlank)?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
-            TextButton(onClick = onRetry) { Text("Retry connection") }
+            TextButton(onClick = onRetry) { Text(stringResource(R.string.connection_retry)) }
         }
     }
 }

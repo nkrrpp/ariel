@@ -1,3 +1,59 @@
 <resources>
     <string name="app_name">Ariel</string>
+
+    <!-- Connection dot and its sheet -->
+    <string name="connection_connected">Connected</string>
+    <string name="connection_reconnecting">Reconnecting</string>
+    <string name="connection_disconnected">Disconnected</string>
+    <string name="connection_sign_in_required">Sign in required</string>
+    <string name="connection_description">Connection: %1$s</string>
+    <string name="connection_retry">Retry connection</string>
+
+    <!-- Composer activity line -->
+    <string name="activity_needs_you">Needs you</string>
+    <string name="activity_stopping">Stopping</string>
+    <string name="activity_connection_lost">Connection lost</string>
+    <string name="activity_reconnecting">Reconnecting</string>
+    <string name="activity_sending">Sending</string>
+    <string name="activity_no_response">No response</string>
+    <string name="activity_background_one">1 background task</string>
+    <string name="activity_background_many">%1$d background tasks</string>
+    <string name="activity_description">Activity: %1$s</string>
+
+    <!-- Composer -->
+    <string name="composer_placeholder">Message Hermes</string>
+    <string name="composer_attach_files">Attach files</string>
+    <string name="composer_send">Send message</string>
+    <string name="composer_stop">Stop Hermes response</string>
+    <string name="composer_queue">Queue message</string>
+    <string name="composer_steer">Steer active turn</string>
+    <string name="composer_device_files">Device files</string>
+    <string name="composer_host_files">Host files</string>
+    <string name="composer_clipboard_image">Clipboard image</string>
+    <string name="composer_no_clipboard_image">No image in the clipboard</string>
+    <string name="composer_queued">Queued · %1$s</string>
+
+    <!-- Settings: System -->
+    <string name="system_server">Server</string>
+    <string name="system_app">App</string>
+    <string name="system_alerts">Alerts</string>
+    <string name="system_gateway">Gateway</string>
+    <string name="system_version">Version</string>
+    <string name="system_connection">Connection</string>
+    <string name="system_sign_in">Sign-in</string>
+    <string name="system_sign_in_state">Sign-in state</string>
+    <string name="system_last_step">Last step</string>
+    <string name="system_last_failure">Last failure</string>
+    <string name="system_relay">Relay</string>
+    <string name="system_last_24h">Last 24h</string>
+    <string name="system_last_send">Last send</string>
+    <string name="system_not_configured">Not configured</string>
+    <string name="system_unknown">unknown</string>
+    <string name="system_alerts_body">Turn alerts are posted by the app. Allow unrestricted battery use for Ariel, or they wait until the app is opened.</string>
+    <string name="system_restart_gateway">Restart gateway</string>
+    <string name="system_restart_requested">Restart requested. The server reconnects on its own.</string>
+    <string name="system_restart_title">Restart the gateway?</string>
+    <string name="system_restart_body">Running turns stop. The app reconnects when the gateway is back.</string>
+    <string name="system_restart_confirm">Restart</string>
+    <string name="system_cancel">Cancel</string>
 </resources>

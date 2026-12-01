@@ -278,7 +278,7 @@ internal fun ArtifactBrowserSheet(
                                 throw failure
                             }
                         }
-                        notice = "Downloads/${artifact.displayName} 에 저장했습니다"
+                        notice = "Saved to Downloads/${artifact.displayName}"
                     }.onFailure { failure ->
                         error = failure.message?.take(160) ?: "Could not save artifact"
                     }

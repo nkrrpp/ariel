@@ -65,24 +65,41 @@ internal class AndroidTurnNotificationController(
      * "no ongoing notification" — never crash the event collector; the next
      * count publish from the foreground re-establishes the service.
      */
-    private fun publishActiveCount(activeCount: Int) {
-        val intent = serviceIntent(HermesTurnNotificationService.ACTION_COUNT)
-            .putExtra(HermesTurnNotificationService.EXTRA_COUNT, activeCount)
+    private fun publishActiveCount(activeCount: Int) =
+        OngoingTurnNotification.update(context, activeCount)
+}
+
+/**
+ * The ongoing "N turns running" row exists only while the app is away. In the
+ * foreground the composer already shows the turn, so a persistent banner there is
+ * noise; in the background the same service is what keeps this process alive long
+ * enough to post the completion and attention alerts.
+ */
+internal object OngoingTurnNotification {
+    @Volatile
+    var activeCount: Int = 0
+        private set
+
+    fun update(context: Context, count: Int) {
+        activeCount = count.coerceAtLeast(0)
+        val visible = SessionNotificationVisibilityRegistry.states.value.appForeground
+        val anchor = activeCount > 0 && !visible
+        val intent = Intent(context, HermesTurnNotificationService::class.java)
+            .setAction(HermesTurnNotificationService.ACTION_COUNT)
+            .putExtra(HermesTurnNotificationService.EXTRA_COUNT, if (anchor) activeCount else 0)
         try {
-            if (activeCount > 0) {
+            if (anchor) {
                 context.startForegroundService(intent)
             } else {
-                // Stop path: if the foreground service is running, plain starts are
-                // permitted; if it is not running there is nothing to stop.
+                // Stop path: a plain start is always permitted, and an absent service
+                // simply has nothing to stop.
                 context.startService(intent)
             }
         } catch (_: IllegalStateException) {
-            // Background start denied (includes ForegroundServiceStartNotAllowedException).
+            // Background start denied (includes ForegroundServiceStartNotAllowedException):
+            // degrade to "no ongoing row" rather than crashing the event collector.
         }
     }
-
-    private fun serviceIntent(action: String) =
-        Intent(context, HermesTurnNotificationService::class.java).setAction(action)
 }
 
 /**
@@ -160,7 +177,6 @@ internal object SessionNotificationPoster {
         NotificationCompat.Builder(context, CHANNEL_ACTIVE)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(activeTurnTitle(count))
-            .setContentText("Keeps running while the app is in the background")
             .setContentIntent(openAppIntent(context, null))
             .setOngoing(true)
             .setOnlyAlertOnce(true)

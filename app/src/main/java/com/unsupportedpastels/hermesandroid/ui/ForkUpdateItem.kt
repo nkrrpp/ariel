@@ -62,7 +62,7 @@ internal fun ForkUpdateItem(modifier: Modifier = Modifier) {
                 if (update == null) ForkUpdateState.UpToDate else ForkUpdateState.Available(update)
             } catch (error: Exception) {
                 // A blocked or unparsable manifest must not read as "up to date".
-                ForkUpdateState.Failed(error.message ?: "확인 실패")
+                ForkUpdateState.Failed(error.message ?: "Check failed")
             }
         }
     }
@@ -75,13 +75,13 @@ internal fun ForkUpdateItem(modifier: Modifier = Modifier) {
                     state = ForkUpdateState.Downloading((progress * 100).toInt())
                 }
             }.getOrElse { error ->
-                state = ForkUpdateState.Failed(error.message ?: "다운로드 실패")
+                state = ForkUpdateState.Failed(error.message ?: "Download failed")
                 return@launch
             }
             UpdateAvailability.publish(null)
             state = ForkUpdateState.Ready(update, apk)
             runCatching { updater.install(context, apk) }
-                .onFailure { state = ForkUpdateState.Failed(it.message ?: "설치 화면을 열 수 없습니다") }
+                .onFailure { state = ForkUpdateState.Failed(it.message ?: "Could not open the installer") }
         }
     }
 
@@ -92,22 +92,22 @@ internal fun ForkUpdateItem(modifier: Modifier = Modifier) {
         Text("Fork update", style = MaterialTheme.typography.titleMedium)
         Text(
             when (val current = state) {
-                ForkUpdateState.Idle -> "최신 fork 빌드로 바로 업데이트"
-                ForkUpdateState.Checking -> "확인 중…"
-                ForkUpdateState.UpToDate -> "이미 최신 빌드입니다"
-                is ForkUpdateState.Available -> "새 빌드 ${current.update.versionName} (${current.update.commit ?: "latest"})"
-                is ForkUpdateState.Downloading -> "다운로드 ${current.percent}%"
-                is ForkUpdateState.Ready -> "내려받음 — 설치 화면에서 계속하세요"
+                ForkUpdateState.Idle -> "Update to the newest fork build"
+                ForkUpdateState.Checking -> "Checking…"
+                ForkUpdateState.UpToDate -> "Already up to date"
+                is ForkUpdateState.Available -> "New build ${current.update.versionName} (${current.update.commit ?: "latest"})"
+                is ForkUpdateState.Downloading -> "Downloading ${current.percent}%"
+                is ForkUpdateState.Ready -> "Downloaded — continue in the installer"
                 is ForkUpdateState.Failed -> current.message
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = { check() }, enabled = !busy) { Text("업데이트 확인") }
+            TextButton(onClick = { check() }, enabled = !busy) { Text("Check for update") }
             val update = (state as? ForkUpdateState.Available)?.update
             if (update != null) {
-                TextButton(onClick = { download(update) }, enabled = !busy) { Text("다운로드 및 설치") }
+                TextButton(onClick = { download(update) }, enabled = !busy) { Text("Download and install") }
             }
         }
     }

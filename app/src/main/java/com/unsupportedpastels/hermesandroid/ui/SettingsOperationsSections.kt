@@ -26,8 +26,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
+import com.unsupportedpastels.hermesandroid.R
 import com.unsupportedpastels.hermesandroid.gateway.AuthenticationState
 import com.unsupportedpastels.hermesandroid.gateway.ConnectionState
 import com.unsupportedpastels.hermesandroid.gateway.HermesGatewaySnapshot
@@ -78,18 +80,18 @@ internal fun SystemSettingsSection(
             .testTag("System settings"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Server", style = MaterialTheme.typography.titleMedium)
-        SystemRow("Server", serverAddress ?: "Not configured")
-        SystemRow("Version", snapshot.serverVersion ?: "unknown")
-        SystemRow("Connection", snapshot.connectionState.label())
-        SystemRow("Sign-in", snapshot.authenticationState.label())
-        snapshot.signInRequiredReason?.let { SystemRow("Sign-in state", it) }
-        snapshot.authStage?.let { SystemRow("Last step", it) }
+        Text(stringResource(R.string.system_server), style = MaterialTheme.typography.titleMedium)
+        SystemRow(stringResource(R.string.system_server), serverAddress ?: stringResource(R.string.system_not_configured))
+        SystemRow(stringResource(R.string.system_version), snapshot.serverVersion ?: stringResource(R.string.system_unknown))
+        SystemRow(stringResource(R.string.system_connection), snapshot.connectionState.label())
+        SystemRow(stringResource(R.string.system_sign_in), snapshot.authenticationState.label())
+        snapshot.signInRequiredReason?.let { SystemRow(stringResource(R.string.system_sign_in_state), it) }
+        snapshot.authStage?.let { SystemRow(stringResource(R.string.system_last_step), it) }
         snapshot.authFailure?.let { failure ->
-            SystemRow("Last failure", failure)
+            SystemRow(stringResource(R.string.system_last_failure), failure)
         }
         if (snapshot.relayTargetLabel != null) {
-            SystemRow("Relay", snapshot.relayTargetLabel)
+            SystemRow(stringResource(R.string.system_relay), snapshot.relayTargetLabel)
         }
         if (snapshot.connectionTransitions.isNotEmpty()) {
             val dayAgo = System.currentTimeMillis() - 24L * 60L * 60L * 1_000L
@@ -98,7 +100,7 @@ internal fun SystemSettingsSection(
                 // Counts, not prose: "3× sign-in required" names a token problem,
                 // "11× recovering" names a transport one.
                 SystemRow(
-                    "Last 24h",
+                    stringResource(R.string.system_last_24h),
                     lastDay.groupingBy { it.to }.eachCount().entries
                         .sortedByDescending { it.value }
                         .take(3)
@@ -115,12 +117,12 @@ internal fun SystemSettingsSection(
         }
 
         HorizontalDivider()
-        Text("App", style = MaterialTheme.typography.titleMedium)
-        SystemRow("Version", operations.appVersion.ifBlank { "unknown" })
+        Text(stringResource(R.string.system_app), style = MaterialTheme.typography.titleMedium)
+        SystemRow(stringResource(R.string.system_version), operations.appVersion.ifBlank { stringResource(R.string.system_unknown) })
         // Where a "Sending" wait actually went: opening the runtime, uploading files, or
         // waiting for the host's acknowledgement.
         snapshot.sendTimings.firstOrNull()?.let { last ->
-            SystemRow("Last send", last.describe())
+            SystemRow(stringResource(R.string.system_last_send), last.describe())
             snapshot.sendTimings.drop(1).take(2).forEach { earlier ->
                 Text(
                     earlier.describe(),
@@ -132,20 +134,19 @@ internal fun SystemSettingsSection(
         ForkUpdateItem()
 
         HorizontalDivider()
-        Text("Alerts", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.system_alerts), style = MaterialTheme.typography.titleMedium)
         Text(
             // No push channel: the app posts these itself, so Android's background
             // restrictions decide whether a finished turn can reach the phone.
-            "Turn alerts are posted by the app. Allow unrestricted battery use for Ariel, " +
-                "or they wait until the app is opened.",
+            stringResource(R.string.system_alerts_body),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         HorizontalDivider()
-        Text("Gateway", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.system_gateway), style = MaterialTheme.typography.titleMedium)
         if (restart.requested) {
-            Text("Restart requested. The server reconnects on its own.")
+            Text(stringResource(R.string.system_restart_requested))
         }
         restart.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Button(
@@ -155,24 +156,24 @@ internal fun SystemSettingsSection(
             if (restart.running) {
                 CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
             }
-            Text("Restart gateway")
+            Text(stringResource(R.string.system_restart_gateway))
         }
     }
     if (confirmRestart) {
         AlertDialog(
             onDismissRequest = { confirmRestart = false },
-            title = { Text("Restart the gateway?") },
-            text = { Text("Running turns stop. The app reconnects when the gateway is back.") },
+            title = { Text(stringResource(R.string.system_restart_title)) },
+            text = { Text(stringResource(R.string.system_restart_body)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         confirmRestart = false
                         operations.onRestartGateway()
                     },
-                ) { Text("Restart") }
+                ) { Text(stringResource(R.string.system_restart_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmRestart = false }) { Text("Cancel") }
+                TextButton(onClick = { confirmRestart = false }) { Text(stringResource(R.string.system_cancel)) }
             },
         )
     }

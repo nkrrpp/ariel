@@ -45,6 +45,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import com.unsupportedpastels.hermesandroid.R
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -149,6 +151,20 @@ internal fun ComposerActivityLine(
         alpha = pulse
         sweep = shimmer
     }
+    // Fixed kinds are localized here; Working and Background keep the text the policy built
+    // because it embeds live detail (tool name, child count).
+    val label = when (state.kind) {
+        ActivityLineKind.NeedsYou -> stringResource(R.string.activity_needs_you)
+        ActivityLineKind.Stopping -> stringResource(R.string.activity_stopping)
+        ActivityLineKind.ConnectionLost -> stringResource(R.string.activity_connection_lost)
+        ActivityLineKind.Reconnecting -> stringResource(R.string.activity_reconnecting)
+        ActivityLineKind.Sending -> stringResource(R.string.activity_sending)
+        ActivityLineKind.Stale -> stringResource(R.string.activity_no_response)
+        ActivityLineKind.Working, ActivityLineKind.Background,
+        ActivityLineKind.Hidden, ActivityLineKind.Connecting,
+        -> state.label
+    }
+    val description = stringResource(R.string.activity_description, label)
     val baseLabelStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal)
     val labelStyle = if (animate) baseLabelStyle.copy(
         brush = Brush.linearGradient(
@@ -163,7 +179,7 @@ internal fun ComposerActivityLine(
                 .testTag("Composer activity line")
                 .clickable(role = Role.Button, onClick = onOpenDetails)
                 .semantics(mergeDescendants = true) {
-                    contentDescription = "Activity: ${state.label}"
+                    contentDescription = description
                     stateDescription = state.kind.name
                     liveRegion = LiveRegionMode.Polite
                 }
@@ -175,7 +191,7 @@ internal fun ComposerActivityLine(
                 .background(markerColor, RoundedCornerShape(2.dp)))
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(state.label, modifier = Modifier.weight(1f, fill = false)
+                Text(label, modifier = Modifier.weight(1f, fill = false)
                     .testTag("Activity label")
                     .onSizeChanged { labelWidth = it.width.coerceAtLeast(1).toFloat() },
                     style = labelStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)

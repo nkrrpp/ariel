@@ -43,6 +43,7 @@ import com.unsupportedpastels.hermesandroid.gateway.HermesGatewaySnapshot
 import com.unsupportedpastels.hermesandroid.gateway.UnsupportedBlockingKind
 import com.unsupportedpastels.hermesandroid.notifications.NotificationNavigationInbox
 import com.unsupportedpastels.hermesandroid.notifications.SessionNotificationVisibilityRegistry
+import com.unsupportedpastels.hermesandroid.notifications.OngoingTurnNotification
 import com.unsupportedpastels.hermesandroid.notifications.synchronizeVisibleSessionNotifications
 import com.unsupportedpastels.hermesandroid.relay.RelayCodeScanner
 import com.unsupportedpastels.hermesandroid.relay.RelayUiState
@@ -258,12 +259,17 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         HermesAppForeground.publish(true)
         SessionNotificationVisibilityRegistry.publishAppForeground(true)
+        // Foreground: drop the ongoing "turns running" row, it only repeats the composer.
+        OngoingTurnNotification.update(this, OngoingTurnNotification.activeCount)
         synchronizeVisibleSessionNotifications(this)
     }
 
     override fun onStop() {
         HermesAppForeground.publish(false)
         SessionNotificationVisibilityRegistry.publishAppForeground(false)
+        // Background: anchor running turns in a foreground service so alerts can still be
+        // posted from this process.
+        OngoingTurnNotification.update(this, OngoingTurnNotification.activeCount)
         super.onStop()
     }
 }

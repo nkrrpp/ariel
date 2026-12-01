@@ -16,8 +16,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.rememberScrollState
@@ -93,7 +91,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
@@ -107,6 +104,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
@@ -145,6 +143,7 @@ import com.unsupportedpastels.hermesandroid.files.HostFileContent
 import com.unsupportedpastels.hermesandroid.files.HostFileListing
 import com.unsupportedpastels.hermesandroid.theme.LocalHermesSemanticColors
 import kotlinx.coroutines.launch
+import com.unsupportedpastels.hermesandroid.R
 import com.unsupportedpastels.mercury.core.composer.AnnotatedBlock
 import com.unsupportedpastels.mercury.core.composer.BlockAnnotation
 import com.unsupportedpastels.mercury.core.composer.BlockAnnotationPolicy
@@ -171,6 +170,12 @@ private data class PendingComposerSend(
  * hidden below the fold.
  */
 private const val TranscriptEndScrollOffset = 1 shl 20
+
+/**
+ * How much of a swiped block goes into the draft. A quote is a pointer, not a copy:
+ * one readable line, with the user's own sentence typed right under it.
+ */
+private const val QUOTED_LINE_CHARS = 120
 
 /**
  * True when the transcript is at its actual end: the newest item is visible
@@ -270,11 +275,6 @@ internal fun SessionDetailScreen(
     // composer chips until the next submission carries them as `> block` + question.
     var blockAnnotations by remember(session.id) { mutableStateOf(emptyList<BlockAnnotation>()) }
     var annotationTarget by remember(session.id) { mutableStateOf<AnnotatedBlock?>(null) }
-    /**
-     * Blocks swiped into this draft, in swipe order. Quoting works like attaching: many
-     * blocks ride one submission, each removable on its own.
-     */
-    var quotedBlocks by remember(session.id) { mutableStateOf(emptyList<AnnotatedBlock>()) }
     // Keep the exact draft (including whitespace) until the controller acknowledges
     // this submission. Optimistic transcript rows are not acceptance evidence.
     var pendingSend by remember(session.id, voiceInputScopeKey) { mutableStateOf<PendingComposerSend?>(null) }
@@ -658,12 +658,18 @@ internal fun SessionDetailScreen(
                                             onBlockTap = { blockIndex, quote ->
                                                 annotationTarget = AnnotatedBlock(messageKey, blockIndex, quote)
                                             },
-                                            onBlockQuote = { blockIndex, quote ->
-                                                val block = AnnotatedBlock(messageKey, blockIndex, quote)
-                                                // Like attaching: swiping the same block twice keeps
-                                                // one row instead of duplicating the quotation.
-                                                if (quotedBlocks.none { it.key == block.key }) {
-                                                    quotedBlocks = quotedBlocks + block
+                                            onBlockQuote = { _, quote ->
+                                                // A quote joins the draft as one short `> …` line, so
+                                                // the sentence said about it is typed right under it.
+                                                val line = quote.lines()
+                                                    .map(String::trim)
+                                                    .firstOrNull(String::isNotEmpty)
+                                                if (line != null) {
+                                                    val quoted = "> " + line.take(QUOTED_LINE_CHARS)
+                                                    onDraftChanged(
+                                                        if (draft.isBlank()) quoted
+                                                        else draft.trimEnd() + "\n" + quoted,
+                                                    )
                                                 }
                                             },
                                         )
@@ -760,7 +766,7 @@ internal fun SessionDetailScreen(
             chat.queuedSubmissionText?.let {
                 val waited = ElapsedLabel.format(activityNow - chat.queuedSubmissionAtMillis)
                 Text(
-                    "Queued · $waited",
+                    stringResource(R.string.composer_queued, waited),
                     color = MaterialTheme.colorScheme.tertiary,
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.semantics {
@@ -833,6 +839,18 @@ internal fun SessionDetailScreen(
                 chat.isSending && controlledTurn,
                 attachments.isNotEmpty() || hostReferences.isNotEmpty(),
             )
+            val submitActionLabel = when (ComposerRoutingPolicy.route(
+                draft, chat.isSending && controlledTurn,
+                attachments.isNotEmpty() || hostReferences.isNotEmpty(),
+            )) {
+                is ComposerAction.Queue -> R.string.composer_queue
+                is ComposerAction.Steer -> R.string.composer_steer
+                else -> R.string.composer_send
+            }
+            val submitDescription = stringResource(submitActionLabel)
+            // Semantics blocks are not composable: resolve these while composing.
+            val attachDescription = stringResource(R.string.composer_attach_files)
+            val stopDescription = stringResource(R.string.composer_stop)
             val canSubmitDuringActiveTurn = !chat.isSending ||
                 (attachments.isEmpty() &&
                     (controlledTurn || routeDuringActiveTurn is ComposerAction.Queue))
@@ -969,44 +987,6 @@ internal fun SessionDetailScreen(
                     { showActivity = true },
                     quietSinceEpochMillis = quietSince,
                 )
-                // Left swipes on blocks collect here; many quotes ride one submission and
-                // each row removes only its own block.
-                quotedBlocks.forEach { quoted ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 10.dp, end = 10.dp, top = 4.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                            .clickable {
-                                val target = transcriptEntries.indexOfFirst { entry ->
-                                    foldedEntryKey(entry, chat) == quoted.messageId
-                                }
-                                if (target >= 0) {
-                                    transcriptScope.launch { transcriptListState.animateScrollToItem(target) }
-                                }
-                            }
-                            .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            quoted.quote.lines().firstOrNull()?.trim().orEmpty().ifBlank { "Quoted block" },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f).testTag("Composer quote"),
-                        )
-                        IconButton(
-                            onClick = { quotedBlocks = quotedBlocks.filterNot { it.key == quoted.key } },
-                            modifier = Modifier.size(32.dp).semantics {
-                                contentDescription = "Remove quote"
-                            },
-                        ) {
-                            Text("✕", style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                }
                 Row(
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1018,7 +998,7 @@ internal fun SessionDetailScreen(
                             enabled = attachmentsEnabled,
                             modifier = Modifier
                                 .size(44.dp)
-                                .semantics { contentDescription = "Attach files" },
+                                .semantics { contentDescription = attachDescription },
                         ) {
                             Icon(Icons.Outlined.Add, contentDescription = null)
                         }
@@ -1027,7 +1007,7 @@ internal fun SessionDetailScreen(
                             onDismissRequest = { attachmentMenuOpen = false },
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Device files") },
+                                text = { Text(stringResource(R.string.composer_device_files)) },
                                 onClick = {
                                     attachmentMenuOpen = false
                                     attachmentError = null
@@ -1035,20 +1015,20 @@ internal fun SessionDetailScreen(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Host files") },
+                                text = { Text(stringResource(R.string.composer_host_files)) },
                                 onClick = {
                                     attachmentMenuOpen = false
                                     showHostFiles = true
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Clipboard image") },
+                                text = { Text(stringResource(R.string.composer_clipboard_image)) },
                                 onClick = {
                                     attachmentMenuOpen = false
                                     attachmentError = null
                                     val uri = clipboardImageUri(context)
                                     if (uri == null) {
-                                        attachmentError = "No image in the clipboard"
+                                        attachmentError = context.getString(R.string.composer_no_clipboard_image)
                                     } else {
                                         runCatching { resolvePickedAttachment(context, uri) }
                                             .onSuccess { picked ->
@@ -1109,7 +1089,7 @@ internal fun SessionDetailScreen(
                             ) {
                                 if (draft.isEmpty()) {
                                     Text(
-                                        "Message Hermes",
+                                        stringResource(R.string.composer_placeholder),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.bodyLarge,
                                     )
@@ -1157,7 +1137,7 @@ internal fun SessionDetailScreen(
                             modifier = Modifier
                                 .size(40.dp)
                                 .semantics {
-                                    contentDescription = "Stop Hermes response"
+                                    contentDescription = stopDescription
                                     stateDescription = if (stopping) "Stopping" else "Ready to stop"
                                 },
                         ) {
@@ -1207,19 +1187,9 @@ internal fun SessionDetailScreen(
                                         is ComposerAction.Submit -> action.text
                                         is ComposerAction.Queue -> action.text
                                     }
-                                    // Every quoted block rides ahead of the typed text as `> …`
-                                    // lines, one block after another; the host receives plain
-                                    // prompt text either way.
-                                    val quotedText = quotedBlocks
-                                        .joinToString("\n\n") { BlockAnnotationPolicy.quoteLines(it.quote) }
-                                        .trim()
-                                    val handwritten = if (quotedText.isEmpty()) {
-                                        message
-                                    } else if (message.isBlank()) {
-                                        quotedText
-                                    } else {
-                                        "$quotedText\n\n$message"
-                                    }
+                                    // Quotes are part of the draft the user typed around, so the
+                                    // submission is exactly what the composer shows.
+                                    val handwritten = message
                                     // Match the host's reference-prefixed prompt, but
                                     // only clear the unchanged local text draft.
                                     val submittedText = (hostReferences + handwritten.takeIf(String::isNotBlank))
@@ -1229,7 +1199,6 @@ internal fun SessionDetailScreen(
                                         chat.rejectedSubmissionCount,
                                     )
                                     onSend(handwritten)
-                                    quotedBlocks = emptyList()
                                     blockAnnotations = emptyList()
                                     followBottom = true
                                     transcriptScope.launch {
@@ -1245,8 +1214,7 @@ internal fun SessionDetailScreen(
                             !chat.isQueueSubmitting &&
                             !stopping &&
                             canSubmitDuringActiveTurn &&
-                            (draft.isNotBlank() || attachments.isNotEmpty() || blockAnnotations.isNotEmpty() ||
-                                quotedBlocks.isNotEmpty()),
+                            (draft.isNotBlank() || attachments.isNotEmpty() || blockAnnotations.isNotEmpty()),
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -1255,16 +1223,7 @@ internal fun SessionDetailScreen(
                         ),
                         modifier = Modifier
                             .size(40.dp)
-                            .semantics {
-                                contentDescription = when (ComposerRoutingPolicy.route(
-                                    draft, chat.isSending && controlledTurn,
-                                    attachments.isNotEmpty() || hostReferences.isNotEmpty(),
-                                )) {
-                                    is ComposerAction.Queue -> "Queue message"
-                                    is ComposerAction.Steer -> "Steer active turn"
-                                    else -> "Send message"
-                                }
-                            },
+                            .semantics { contentDescription = submitDescription },
                     ) {
                         Icon(Icons.Outlined.ArrowUpward, contentDescription = null)
                     }
