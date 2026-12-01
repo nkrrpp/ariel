@@ -77,7 +77,9 @@ class ComposerRecoveryTest {
     @Test fun connectingGatesSendWithoutClaimingResponse() {
         chat.value = ChatSessionSnapshot(connectionPhase = ChatConnectionPhase.Connecting, isSending = true)
         render()
-        rule.onNodeWithText("Connecting").assertIsDisplayed()
+        // A cold attach stays silent: painting "Connecting" made every session
+        // open look like a reconnect. Send is still gated while the socket is up.
+        rule.onAllNodesWithText("Connecting").assertCountEquals(0)
         rule.onNodeWithContentDescription("Send message").assertIsNotEnabled()
         rule.onAllNodesWithText("Hermes is responding…").assertCountEquals(0)
     }
