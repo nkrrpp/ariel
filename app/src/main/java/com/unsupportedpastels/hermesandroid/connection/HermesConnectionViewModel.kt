@@ -2505,7 +2505,15 @@ class HermesConnectionViewModel(
         val origin = checkNotNull(activeOrigin) { "No Hermes server configured" }
         val expectedGeneration = generation
         val token = checkNotNull(accessTokenForRequest(origin, expectedGeneration)) { "Sign in required" }
-        client.deleteSession(origin, token, sessionId, mutableSnapshots.value.selectedProfile)
+        // Delete by the server's own id. The local durable id is a draft identity until the host
+        // stores the session, and deleting that name left the row on the server — the session
+        // reappeared on the next list refresh, which looked like the delete had been undone.
+        client.deleteSession(
+            origin,
+            token,
+            serverDurableId(sessionId),
+            mutableSnapshots.value.selectedProfile,
+        )
         cacheRepository?.deleteSession(
             CacheScope(origin, mutableSnapshots.value.selectedProfile),
             sessionId,

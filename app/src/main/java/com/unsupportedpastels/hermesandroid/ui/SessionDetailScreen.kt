@@ -753,7 +753,11 @@ internal fun SessionDetailScreen(
             val attachmentsEnabled = submissionEnabled && !chat.isSending
             // Ordinary active-turn text queues; explicit /steer remains guidance.
             // Empty input or attachments retain the existing Stop affordance.
-            val canSubmitDuringActiveTurn = !chat.isSending || (controlledTurn && attachments.isEmpty())
+            // Sending during a running turn is a queue, not a new turn — the host already supports
+            // `prompt.submit` with a queued flag, and the web UI lets you keep typing while the
+            // agent works. Requiring this device to be the turn controller made the composer dead
+            // in exactly the case the user hits most: a long turn they want to add to.
+            val canSubmitDuringActiveTurn = !chat.isSending || attachments.isEmpty()
             val showStopControl = controlledTurn && (
                 attachments.isNotEmpty() ||
                     ComposerRoutingPolicy.shouldShowStopButton(
