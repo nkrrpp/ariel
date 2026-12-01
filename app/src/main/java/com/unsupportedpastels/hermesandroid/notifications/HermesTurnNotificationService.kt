@@ -111,7 +111,7 @@ internal object SessionNotificationPoster {
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(openAppIntent(context, sessionId.value))
-            .addAction(0, "Review in Mercury", openAppIntent(context, sessionId.value))
+            .addAction(0, "Review in Ariel", openAppIntent(context, sessionId.value))
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
