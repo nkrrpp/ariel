@@ -297,7 +297,9 @@ internal fun SessionDetailScreen(
     }
     val hasRunStateContent = chat.runState.hasVisibleContent()
     val turnActive = chat.isSending || connectionBusy || pendingSend != null
-    val transcriptEntries = remember(chat.messages, turnActive) { foldTranscriptTurns(chat.messages, turnActive) }
+    val transcriptEntries = remember(chat.messages, turnActive) {
+        foldTranscriptTurns(chat.messages.collapseRepeatedReplies(), turnActive)
+    }
     var showActivity by remember(session.id) { mutableStateOf(false) }
     var activityNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(session.id) {
