@@ -546,10 +546,9 @@ internal fun SessionDetailScreen(
                             },
                         ) { entry ->
                             if (entry is FoldedEntry.TurnActivity) {
-                                var expanded by rememberSaveable(session.id.value, foldedEntryKey(entry, chat)) { mutableStateOf(false) }
-                                TurnActivityGroup(entry, expanded, { expanded = !expanded }, session.id.value,
-                                    loadManagedImage = { path -> onLoadManagedImage(path).getOrThrow() },
-                                    loadManagedVideo = onLoadManagedVideo, peekManagedVideo = onPeekManagedVideo)
+                                // Talking is just talking: a turn that was interrupted mid-way
+                                // does not get its own "Activity · N steps" row between the
+                                // messages. The steps stay in the run state and insights.
                                 return@items
                             }
                             entry as FoldedEntry.Single
