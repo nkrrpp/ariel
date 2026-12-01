@@ -106,12 +106,16 @@ internal fun TurnActivityGroup(
     loadManagedImage: (suspend (String) -> ByteArray)? = null,
     loadManagedVideo: (suspend (String) -> Result<ManagedVideoMedia>)? = null,
     peekManagedVideo: (suspend (String) -> ManagedVideoMedia?)? = null,
+    /** False renders the tool rows inline in the transcript, with no "Activity · N steps" header. */
+    showHeader: Boolean = true,
+    /** False drops reasoning blocks; the tool rows themselves stay. */
+    showReasoning: Boolean = true,
 ) {
     val count = entry.steps.size + if (entry.answerReasoning.isNullOrBlank()) 0 else 1
     val noun = if (count == 1) "step" else "steps"
     val ruleColor = MaterialTheme.colorScheme.outlineVariant
     Column {
-        Row(
+        if (showHeader) Row(
             modifier = Modifier.fillMaxWidth().height(32.dp).testTag("Turn activity")
                 .clickable(onClick = onToggle)
                 .semantics(mergeDescendants = true) {
@@ -127,7 +131,7 @@ internal fun TurnActivityGroup(
                 modifier = Modifier.size(16.dp).rotate(if (expanded) 90f else 0f),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (expanded) {
+        if (!showHeader || expanded) {
             Column(
                 modifier = Modifier.fillMaxWidth().drawBehind {
                     val width = 2.dp.toPx()
@@ -136,7 +140,7 @@ internal fun TurnActivityGroup(
                 }.padding(start = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (!entry.answerReasoning.isNullOrBlank()) {
+                if (showReasoning && !entry.answerReasoning.isNullOrBlank()) {
                     var showAnswerReasoning by rememberSaveable(sessionKey, entry.answerIndex) { mutableStateOf(false) }
                     ThinkingBlock(entry.answerReasoning, false, showAnswerReasoning, { showAnswerReasoning = !showAnswerReasoning })
                 }
@@ -155,7 +159,7 @@ internal fun TurnActivityGroup(
                         var innerExpanded by rememberSaveable(sessionKey, index) { mutableStateOf(false) }
                         when (group) {
                             is TranscriptEntry.Single -> {
-                                if (group.message.reasoningText.isNotBlank()) {
+                                if (showReasoning && group.message.reasoningText.isNotBlank()) {
                                     ThinkingBlock(group.message.reasoningText, group.message.isStreaming,
                                         innerExpanded, { innerExpanded = !innerExpanded })
                                 }
@@ -176,10 +180,17 @@ internal fun TurnActivityGroup(
                                 group.tools.map { entry.steps[it.index] }, innerExpanded,
                                 { innerExpanded = !innerExpanded }, sessionKey,
                                 loadManagedImage, loadManagedVideo, peekManagedVideo)
-                            is TranscriptEntry.WorkBurst -> WorkBurstGroup(
-                                group.reasoning.map { entry.steps[it.index] }, group.tools.map { entry.steps[it.index] },
-                                innerExpanded, { innerExpanded = !innerExpanded }, sessionKey,
-                                loadManagedImage, loadManagedVideo, peekManagedVideo)
+                            is TranscriptEntry.WorkBurst -> if (!showReasoning && group.tools.isNotEmpty()) {
+                                TranscriptToolRunGroup(
+                                    group.tools.map { entry.steps[it.index] }, innerExpanded,
+                                    { innerExpanded = !innerExpanded }, sessionKey,
+                                    loadManagedImage, loadManagedVideo, peekManagedVideo)
+                            } else if (showReasoning) {
+                                WorkBurstGroup(
+                                    group.reasoning.map { entry.steps[it.index] }, group.tools.map { entry.steps[it.index] },
+                                    innerExpanded, { innerExpanded = !innerExpanded }, sessionKey,
+                                    loadManagedImage, loadManagedVideo, peekManagedVideo)
+                            }
                         }
                     }
                 }

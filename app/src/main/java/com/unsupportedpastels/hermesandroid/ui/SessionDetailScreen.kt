@@ -546,9 +546,20 @@ internal fun SessionDetailScreen(
                             },
                         ) { entry ->
                             if (entry is FoldedEntry.TurnActivity) {
-                                // Talking is just talking: a turn that was interrupted mid-way
-                                // does not get its own "Activity · N steps" row between the
-                                // messages. The steps stay in the run state and insights.
+                                // Talking is just talking: no "Activity · N steps" row between
+                                // messages. The tool rows stay in the transcript as plain
+                                // content; reasoning stays in the run state.
+                                TurnActivityGroup(
+                                    entry = entry,
+                                    expanded = true,
+                                    onToggle = {},
+                                    sessionKey = session.id.value,
+                                    loadManagedImage = { path -> onLoadManagedImage(path).getOrThrow() },
+                                    loadManagedVideo = onLoadManagedVideo,
+                                    peekManagedVideo = onPeekManagedVideo,
+                                    showHeader = false,
+                                    showReasoning = false,
+                                )
                                 return@items
                             }
                             entry as FoldedEntry.Single
