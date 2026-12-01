@@ -4652,8 +4652,13 @@ class HermesConnectionViewModel(
             try {
                 val usage = operation.session.loadSessionUsage(operation.runtimeSessionId)
                 val context = operation.session.loadContextBreakdown(operation.runtimeSessionId)
+                // Plan limits are a separate, fallible read: a provider with no usage API
+                // must not take the token panel down with it.
+                val accountUsage = runCatching {
+                    operation.session.loadAccountUsage(operation.runtimeSessionId)
+                }.getOrNull()
                 currentCoroutineContext().ensureActive()
-                publishSessionInsights(operation, requestGeneration, usage, context)
+                publishSessionInsights(operation, requestGeneration, usage, context, accountUsage)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -6838,7 +6843,7 @@ class HermesConnectionViewModel(
         requestGeneration: Long,
         usage: SessionUsage,
         context: SessionContextBreakdown,
-        accountUsage: AccountUsage?,
+        accountUsage: AccountUsage? = null,
     ) {
         synchronized(controllerLock) {
             if (
