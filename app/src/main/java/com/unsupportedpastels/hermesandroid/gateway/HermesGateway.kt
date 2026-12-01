@@ -20,6 +20,15 @@ import com.unsupportedpastels.mercury.core.connection.ConnectionTransition
 import kotlinx.coroutines.flow.StateFlow
 
 /**
+ * A message this client refused locally, with the reason. Silent drops used to look like
+ * "sometimes the send does nothing", so the reason is kept for Settings → System.
+ */
+data class DroppedSend(
+    val atMillis: Long,
+    val reason: String,
+)
+
+/**
  * One measured submission: [tapAtMillis] is when the user pressed send, and each
  * span is the wall time of that phase. `open` is a live runtime being created or
  * resumed, `files` is attachment staging, `ack` is `prompt.submit` + its answer.
@@ -199,6 +208,8 @@ data class HermesGatewaySnapshot(
      * is only diagnosable if the phase is named instead of guessed.
      */
     val sendTimings: List<SendTiming> = emptyList(),
+    /** Newest-first locally refused sends (already pending, offline, blank, …). */
+    val droppedSends: List<DroppedSend> = emptyList(),
     val durableSessions: List<SessionSummary> = emptyList(),
     val recentSessions: RecentSessionsState = RecentSessionsState(),
     val sessionMetadataSource: CacheSource = CacheSource.Live,

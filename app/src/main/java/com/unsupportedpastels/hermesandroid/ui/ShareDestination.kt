@@ -55,6 +55,8 @@ internal data class PendingComposerSubmission(
     val rejectedCount: Long,
     val prompt: String,
     val references: Set<String>,
+    /** When the send was attempted; a lost acknowledgement must not lock the composer forever. */
+    val createdAtMillis: Long = System.currentTimeMillis(),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -70,6 +70,7 @@ import com.unsupportedpastels.hermesandroid.gateway.ModelSwitchResult
 import com.unsupportedpastels.hermesandroid.gateway.RuntimeAccess
 import com.unsupportedpastels.hermesandroid.gateway.UnsupportedBlockingKind
 import com.unsupportedpastels.hermesandroid.relay.RelayUiState
+import com.unsupportedpastels.hermesandroid.gateway.ChatConnectionPhase
 import com.unsupportedpastels.mercury.core.relay.RelayPairedTarget
 import com.unsupportedpastels.mercury.core.relay.RelayTargetStatus
 import com.unsupportedpastels.mercury.core.slash.SlashCommandPolicy
@@ -100,6 +101,9 @@ import kotlinx.coroutines.delay
 import java.net.URI
 
 private const val PROJECT_DOCK_MIN_WIDTH_DP = 800
+
+/** How long a send may wait for its acknowledgement before the composer stops waiting. */
+private const val STALE_PENDING_SEND_MILLIS = 60_000L
 
 /** Slash commands the app answers itself because they create a local session. */
 private val LOCAL_SESSION_COMMANDS = setOf("new", "reset", "clear")
@@ -319,6 +323,15 @@ fun HermesApp(
                 (chat.rejectedSubmissionCount > pending.rejectedCount && chat.rejectedSubmissionText == pending.prompt) ||
                 chat.acceptedSubmissionCount > pending.acceptedCount
             ) {
+                pendingComposerSubmissions.remove(sessionId)
+            } else if (
+                System.currentTimeMillis() - pending.createdAtMillis > STALE_PENDING_SEND_MILLIS &&
+                !chat.isSending &&
+                chat.connectionPhase == ChatConnectionPhase.Idle
+            ) {
+                // The acknowledgement never arrived. Keeping this entry would swallow every
+                // later send for this session with no feedback at all, which reads as
+                // "messages sometimes do not go".
                 pendingComposerSubmissions.remove(sessionId)
             }
         }

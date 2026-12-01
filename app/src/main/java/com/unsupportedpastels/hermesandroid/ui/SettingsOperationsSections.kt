@@ -131,6 +131,10 @@ internal fun SystemSettingsSection(
                 )
             }
         }
+        if (snapshot.droppedSends.isNotEmpty()) {
+            // Why a send did nothing: the local refusal reason, not a guess.
+            SystemRow("Refused sends", "${snapshot.droppedSends.size} · ${snapshot.droppedSends.first().reason}")
+        }
         ForkUpdateItem()
 
         HorizontalDivider()

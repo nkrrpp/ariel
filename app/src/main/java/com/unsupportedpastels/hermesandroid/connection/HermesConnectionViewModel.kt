@@ -110,6 +110,7 @@ import com.unsupportedpastels.mercury.core.slash.SlashCommandPolicy
 import com.unsupportedpastels.mercury.core.slash.SlashInvocation
 import com.unsupportedpastels.hermesandroid.gateway.CommandDispatch
 import com.unsupportedpastels.hermesandroid.gateway.CommandDispatchType
+import com.unsupportedpastels.hermesandroid.gateway.DroppedSend
 import com.unsupportedpastels.hermesandroid.gateway.SendTiming
 import com.unsupportedpastels.hermesandroid.gateway.UnsupportedBlockingKind
 import com.unsupportedpastels.hermesandroid.gateway.canonicalReasoningEffort
@@ -229,6 +230,8 @@ class HermesConnectionViewModel(
     private val flushingDeferred = mutableSetOf<DurableSessionId>()
     /** Newest-first send timings, so a slow "Sending" can be attributed to a phase. */
     private val sendTimings = ArrayDeque<SendTiming>()
+    /** Newest-first refusals, so "the send did nothing" can be answered after the fact. */
+    private val droppedSends = ArrayDeque<DroppedSend>()
 
     private class DeferredComposerSend(
         val text: String,
@@ -3519,6 +3522,12 @@ class HermesConnectionViewModel(
         mutableSnapshots.value = mutableSnapshots.value.copy(sendTimings = sendTimings.toList())
     }
 
+    private fun recordDroppedSend(reason: String) {
+        droppedSends.addFirst(DroppedSend(System.currentTimeMillis(), reason.take(120)))
+        while (droppedSends.size > 5) droppedSends.removeLast()
+        mutableSnapshots.value = mutableSnapshots.value.copy(droppedSends = droppedSends.toList())
+    }
+
     /** Adds an explicit unscoped local "New chat" draft to Home. */
     fun createNewSession(title: String = "New chat"): DurableSessionId {
         val draftId = DurableSessionId("draft-${++draftCounter}")
@@ -4504,6 +4513,7 @@ class HermesConnectionViewModel(
 
     /** A local failure acknowledgment is not proof that an ambiguous RPC was rejected remotely. */
     private fun rejectSubmission(durableSessionId: DurableSessionId, text: String, error: String) {
+        recordDroppedSend(error)
         updateChat(durableSessionId) {
             it.copy(
                 rejectedSubmissionCount = it.rejectedSubmissionCount + 1,

@@ -62,6 +62,21 @@ internal class PerSessionControllerRegistry {
     val controllers = mutableMapOf<DurableSessionId, PerSessionController>()
     val chatJobs = mutableMapOf<DurableSessionId, Job>()
     private val promptSubmissionLifecycles = mutableMapOf<DurableSessionId, PromptSubmissionLifecycle>()
+    /**
+     * When the current attempt began. A submit whose acknowledgement never arrives used to
+     * block every later send for that session ("A submission is already pending") with no
+     * way back; the stamp is what lets a new send take over once the old one is hopeless.
+     */
+    private val promptSubmissionStartedAt = mutableMapOf<DurableSessionId, Long>()
+
+    private companion object {
+        /**
+         * How long a submit may wait for its acknowledgement before a new send is allowed to
+         * take over. Generous: a slow host can legitimately take a few seconds, but never
+         * minutes, and never forever.
+         */
+        const val PROMPT_ACK_TIMEOUT_MILLIS = 20_000L
+    }
     // Recovery can outlive removal of its failed controller and event-job slot.
     private val recoveryJobs = mutableMapOf<DurableSessionId, Job>()
 
@@ -111,9 +126,26 @@ internal class PerSessionControllerRegistry {
         durableSessionId: DurableSessionId,
         draft: String,
         attachmentIds: List<String>,
-    ): PromptSubmissionLifecycle.Attempt? = promptSubmissionLifecycles
-        .getOrPut(durableSessionId, ::PromptSubmissionLifecycle)
-        .begin(draft, attachmentIds)
+    ): PromptSubmissionLifecycle.Attempt? {
+        retireAbandonedAttempt(durableSessionId)
+        val attempt = promptSubmissionLifecycles
+            .getOrPut(durableSessionId, ::PromptSubmissionLifecycle)
+            .begin(draft, attachmentIds)
+        if (attempt != null) promptSubmissionStartedAt[durableSessionId] = System.currentTimeMillis()
+        return attempt
+    }
+
+    /**
+     * An acknowledgement cannot arrive after its transport is gone, and a submit that was
+     * never settled would otherwise refuse every later message. Drop such an attempt so the
+     * next send starts clean instead of looking like a dead button.
+     */
+    private fun retireAbandonedAttempt(durableSessionId: DurableSessionId) {
+        val startedAt = promptSubmissionStartedAt[durableSessionId] ?: return
+        if (System.currentTimeMillis() - startedAt < PROMPT_ACK_TIMEOUT_MILLIS) return
+        promptSubmissionLifecycles.remove(durableSessionId)
+        promptSubmissionStartedAt.remove(durableSessionId)
+    }
 
     fun observePromptTerminal(durableSessionId: DurableSessionId): PromptSubmissionLifecycle.TerminalEffect =
         promptSubmissionLifecycles[durableSessionId]?.observeTerminal()
@@ -129,6 +161,7 @@ internal class PerSessionControllerRegistry {
         val resolution = lifecycle.resolve(attempt, accepted)
         if (resolution !is PromptSubmissionLifecycle.Resolution.Stale) {
             promptSubmissionLifecycles.remove(durableSessionId)
+            promptSubmissionStartedAt.remove(durableSessionId)
         }
         return resolution
     }
@@ -224,6 +257,7 @@ internal class PerSessionControllerRegistry {
         chatJobs.clear()
         chatOperationGenerations.clear()
         promptSubmissionLifecycles.clear()
+        promptSubmissionStartedAt.clear()
     }
 
     /** Cancels operation work while leaving close/adoption to [detachAll]. */
@@ -234,6 +268,7 @@ internal class PerSessionControllerRegistry {
         chatJobs.clear()
         chatOperationGenerations.clear()
         promptSubmissionLifecycles.clear()
+        promptSubmissionStartedAt.clear()
         sessionInsightsJobs.values.forEach(Job::cancel)
         sessionInsightsJobs.clear()
         sessionInsightsGenerations.clear()
@@ -250,6 +285,10 @@ internal class PerSessionControllerRegistry {
         controllers.remove(durableSessionId)
         chatOperationGenerations.remove(durableSessionId)
         chatJobs.remove(durableSessionId)
+        // The transport that owned any in-flight submit is going away; nothing can
+        // acknowledge it, so the next send must not inherit it as "already pending".
+        promptSubmissionLifecycles.remove(durableSessionId)
+        promptSubmissionStartedAt.remove(durableSessionId)
         return controller
     }
 
@@ -270,6 +309,7 @@ internal class PerSessionControllerRegistry {
         controllers.clear()
         chatOperationGenerations.clear()
         promptSubmissionLifecycles.clear()
+        promptSubmissionStartedAt.clear()
         cancelRecoveryJobs()
         chatJobs.values.forEach(Job::cancel)
         chatJobs.clear()
