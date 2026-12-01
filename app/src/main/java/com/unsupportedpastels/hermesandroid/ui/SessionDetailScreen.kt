@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,7 +46,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -91,6 +91,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -883,57 +885,19 @@ internal fun SessionDetailScreen(
             }
             annotationTarget?.let { target ->
                 val existing = BlockAnnotationPolicy.annotationFor(blockAnnotations, target.key)
-                var question by remember(target.key) { mutableStateOf(existing?.question.orEmpty()) }
-                AlertDialog(
-                    onDismissRequest = { annotationTarget = null },
-                    title = { Text("Ask about this block") },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(
-                                target.quote.lineSequence()
-                                    .filter { it.isNotBlank() }
-                                    .joinToString("\n")
-                                    .take(280),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 6,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            OutlinedTextField(
-                                value = question,
-                                onValueChange = { question = it },
-                                placeholder = { Text("Your question") },
-                                maxLines = 4,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("Block annotation question"),
-                            )
-                        }
+                BlockAnnotationEditor(
+                    quote = target.quote,
+                    initialQuestion = existing?.question.orEmpty(),
+                    isNew = existing == null,
+                    onSave = { question ->
+                        blockAnnotations = BlockAnnotationPolicy.upsert(blockAnnotations, target, question)
+                        annotationTarget = null
                     },
-                    confirmButton = {
-                        TextButton(
-                            enabled = question.isNotBlank(),
-                            onClick = {
-                                blockAnnotations = BlockAnnotationPolicy.upsert(blockAnnotations, target, question)
-                                annotationTarget = null
-                            },
-                        ) {
-                            Text(if (existing == null) "Add" else "Save")
-                        }
-                    },
-                    dismissButton = {
-                        Row {
-                            if (existing != null) {
-                                TextButton(
-                                    onClick = {
-                                        blockAnnotations = BlockAnnotationPolicy.remove(blockAnnotations, target.key)
-                                        annotationTarget = null
-                                    },
-                                ) { Text("Delete") }
-                            }
-                            TextButton(onClick = { annotationTarget = null }) { Text("Cancel") }
-                        }
-                    },
+                    onDelete = existing?.let { {
+                        blockAnnotations = BlockAnnotationPolicy.remove(blockAnnotations, target.key)
+                        annotationTarget = null
+                    } },
+                    onDismiss = { annotationTarget = null },
                 )
             }
             Surface(
@@ -1478,4 +1442,76 @@ private fun resolvePickedAttachment(context: Context, uri: Uri): ComposerAttachm
         mimeType = context.contentResolver.getType(uri)?.takeIf(String::isNotBlank),
         sizeBytes = sizeBytes,
     )
+}
+
+/**
+ * Inline editor for one block's annotation — replaces the modal dialog so the quote and the
+ * question stay anchored under the message, in the composer's own surface tone. Focus lands in
+ * the field immediately (the keyboard is already up from the composer).
+ */
+@Composable
+private fun BlockAnnotationEditor(
+    quote: String,
+    initialQuestion: String,
+    isNew: Boolean,
+    onSave: (String) -> Unit,
+    onDelete: (() -> Unit)?,
+    onDismiss: () -> Unit,
+) {
+    var question by remember(quote) { mutableStateOf(initialQuestion) }
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(quote) { runCatching { focusRequester.requestFocus() } }
+    Surface(
+        modifier = Modifier.fillMaxWidth().testTag("Block annotation editor"),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    quote.lineSequence()
+                        .filter { it.isNotBlank() }
+                        .joinToString("\n")
+                        .take(160),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Outlined.Close, contentDescription = "Close")
+                }
+            }
+            OutlinedTextField(
+                value = question,
+                onValueChange = { question = it },
+                placeholder = { Text("Ask about this block") },
+                maxLines = 3,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester)
+                    .testTag("Block annotation question"),
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Spacer(Modifier.weight(1f))
+                onDelete?.let { delete ->
+                    TextButton(onClick = delete) { Text("Delete") }
+                }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(
+                    enabled = question.isNotBlank(),
+                    onClick = { onSave(question.trim()) },
+                ) {
+                    Text(if (isNew) "Add" else "Save")
+                }
+            }
+        }
+    }
 }
