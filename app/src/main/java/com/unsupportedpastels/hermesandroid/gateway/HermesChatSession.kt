@@ -130,6 +130,10 @@ interface HermesChatSession {
     suspend fun loadSessionUsage(runtimeSessionId: RuntimeSessionId): SessionUsage =
         throw HermesChatMethodNotFoundException("session.usage")
 
+    /** The host's own `/usage` blocks for this session's route (plan limits, Nous credits). */
+    suspend fun loadAccountUsage(runtimeSessionId: RuntimeSessionId): AccountUsage =
+        throw HermesChatMethodNotFoundException("session.account_usage")
+
     suspend fun loadContextBreakdown(runtimeSessionId: RuntimeSessionId): SessionContextBreakdown =
         throw HermesChatMethodNotFoundException("session.context_breakdown")
 

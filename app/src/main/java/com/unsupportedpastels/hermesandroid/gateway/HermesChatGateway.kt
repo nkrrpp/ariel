@@ -413,6 +413,13 @@ class HermesChatConnection internal constructor(
     override suspend fun loadContextBreakdown(runtimeSessionId: RuntimeSessionId): SessionContextBreakdown =
         parseContextBreakdown(request("session.context_breakdown", sessionParams(runtimeSessionId)))
 
+    override suspend fun loadAccountUsage(runtimeSessionId: RuntimeSessionId): AccountUsage {
+        val params = buildJsonObject {
+            put("session_id", boundedRpcInput(runtimeSessionId.value, HERMES_CHAT_MAX_EVENT_ID_CHARS, "runtime session ID"))
+        }
+        return parseAccountUsage(request("session.account_usage", params))
+    }
+
     override suspend fun compressSession(runtimeSessionId: RuntimeSessionId, focusTopic: String?): SessionCompressResult =
         parseCompressResult(request("session.compress", buildJsonObject {
             put("session_id", boundedRpcInput(runtimeSessionId.value, HERMES_CHAT_MAX_EVENT_ID_CHARS, "runtime session ID"))

@@ -143,6 +143,19 @@ data class HostDirectoryListing(
     val root: String? = null,
 )
 
+/**
+ * `session.account_usage`: the host's own `/usage` blocks for the route this session
+ * runs. [lines] are the provider plan limits ("5h 62% used, resets in 1h"), [nousLines]
+ * the Nous section when this host is signed in to Nous.
+ */
+data class AccountUsage(
+    val lines: List<String> = emptyList(),
+    val nousLines: List<String> = emptyList(),
+    val nousRoute: Boolean = false,
+) {
+    val isEmpty: Boolean get() = lines.isEmpty() && nousLines.isEmpty()
+}
+
 /** What a `command.dispatch` answer tells the client to do. */
 enum class CommandDispatchType { Exec, Plugin, Alias, Send, Prefill, Skill, Unknown }
 

@@ -117,6 +117,8 @@ data class ChatSessionSnapshot(
     val reasoningEffort: String? = null,
     val draftDefaultsLoaded: Boolean = false,
     val sessionUsage: SessionUsage? = null,
+    /** Host-reported plan limits for this route; null until the insights sheet loads. */
+    val accountUsage: AccountUsage? = null,
     val contextBreakdown: SessionContextBreakdown? = null,
     val insightsLoading: Boolean = false,
     val insightsError: String? = null,

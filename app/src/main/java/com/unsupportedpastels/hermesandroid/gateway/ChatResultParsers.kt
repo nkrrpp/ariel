@@ -327,6 +327,13 @@ private fun String.isSafeProcessText(): Boolean = all {
 }
 
 
+/** Tolerantly parsed `session.account_usage`: strings the host already formatted. */
+internal fun parseAccountUsage(result: JsonObject): AccountUsage = AccountUsage(
+    lines = (result["lines"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull },
+    nousLines = (result["nous_lines"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull },
+    nousRoute = (result["nous_route"] as? JsonPrimitive)?.booleanOrNull == true,
+)
+
 /**
  * Tolerantly parsed `command.dispatch` result: the host answers a directive, not
  * free text, so an unknown ``type`` must be rejected rather than rendered.

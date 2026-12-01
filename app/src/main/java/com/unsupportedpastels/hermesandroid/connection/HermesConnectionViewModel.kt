@@ -48,6 +48,7 @@ import com.unsupportedpastels.hermesandroid.gateway.GatewayRestartState
 import com.unsupportedpastels.hermesandroid.gateway.LogsState
 import com.unsupportedpastels.hermesandroid.gateway.McpState
 import com.unsupportedpastels.hermesandroid.gateway.SkillsState
+import com.unsupportedpastels.hermesandroid.gateway.AccountUsage
 import com.unsupportedpastels.hermesandroid.gateway.ChatConnectionPhase
 import com.unsupportedpastels.hermesandroid.gateway.ActiveRuntimeSession
 import com.unsupportedpastels.hermesandroid.gateway.ChatMessage
@@ -6837,6 +6838,7 @@ class HermesConnectionViewModel(
         requestGeneration: Long,
         usage: SessionUsage,
         context: SessionContextBreakdown,
+        accountUsage: AccountUsage?,
     ) {
         synchronized(controllerLock) {
             if (
@@ -6850,6 +6852,7 @@ class HermesConnectionViewModel(
                     operation.durableSessionId to chat.copy(
                         sessionUsage = usage,
                         contextBreakdown = context,
+                        accountUsage = accountUsage ?: chat.accountUsage,
                         insightsLoading = false,
                         insightsError = null,
                     )

@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.unsupportedpastels.hermesandroid.artifacts.Artifact
+import com.unsupportedpastels.hermesandroid.gateway.AccountUsage
 import com.unsupportedpastels.hermesandroid.gateway.ChatSessionSnapshot
 import com.unsupportedpastels.hermesandroid.gateway.ContextBreakdownCategory
 import java.util.Locale
@@ -321,6 +322,14 @@ private fun SessionUsageCard(chat: ChatSessionSnapshot) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
+            // The host's own /usage blocks: plan windows and Nous credits. Absent when
+            // the provider exposes no usage API, so nothing is claimed on its behalf.
+            chat.accountUsage?.takeUnless(AccountUsage::isEmpty)?.let { account ->
+                Text("Plan usage", style = MaterialTheme.typography.labelLarge)
+                (account.lines + account.nousLines).forEach { line ->
+                    Text(line, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
         }
     }
 }
