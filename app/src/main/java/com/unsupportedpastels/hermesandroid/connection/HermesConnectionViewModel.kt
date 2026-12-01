@@ -44,6 +44,10 @@ import java.util.concurrent.ConcurrentHashMap
 import com.unsupportedpastels.hermesandroid.files.HostFileContent
 import com.unsupportedpastels.hermesandroid.files.HostFileListing
 import com.unsupportedpastels.hermesandroid.gateway.AuthenticationState
+import com.unsupportedpastels.hermesandroid.gateway.GatewayRestartState
+import com.unsupportedpastels.hermesandroid.gateway.LogsState
+import com.unsupportedpastels.hermesandroid.gateway.McpState
+import com.unsupportedpastels.hermesandroid.gateway.SkillsState
 import com.unsupportedpastels.hermesandroid.gateway.ChatConnectionPhase
 import com.unsupportedpastels.hermesandroid.gateway.ActiveRuntimeSession
 import com.unsupportedpastels.hermesandroid.gateway.ChatMessage
@@ -166,6 +170,9 @@ class HermesConnectionViewModel(
     private val closeResources: () -> Unit = {},
     private val tokenStore: NativeTokenStore? = null,
     private val refreshClient: NativeRefreshClient? = null,
+    private val opsClient: HermesOpsClient? = null,
+    /** Browser opener for sign-ins the app starts by itself (Settings → Cloud hand-off). */
+    private var browserOpener: (suspend (String) -> Unit)? = null,
     private val chatConnector: HermesChatConnector? = null,
     private val projectConnector: HermesChatConnector? = null,
     /**
@@ -1126,7 +1133,11 @@ class HermesConnectionViewModel(
                     serverVersion = info.version,
                     nativeOAuthSupported = info.nativeOAuthSupported,
                     authProviders = info.providers,
+                    signInRequiredReason = "no saved token for this server",
                 )
+                // A Cloud hand-off already paid for the portal sign-in; carry it straight into the
+                // server sign-in instead of leaving a second button to press.
+                tryAutoSignIn()
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -2885,28 +2896,51 @@ class HermesConnectionViewModel(
             val currentGeneration = generation
             val login = nativeLogin ?: return@launch
             val beforeSignIn = mutableSnapshots.value
-            if (
-                beforeSignIn.authenticationState != AuthenticationState.SignInRequired ||
-                !beforeSignIn.nativeOAuthSupported ||
-                beforeSignIn.authProviders.none { it.name == "nous" }
+            if (beforeSignIn.authenticationState == AuthenticationState.Authenticated ||
+                beforeSignIn.authenticationState == AuthenticationState.SigningIn
             ) return@launch
+            // Refusing to start used to be a silent return, which reads as "the button did nothing".
+            val blocker = when {
+                !beforeSignIn.nativeOAuthSupported -> "This server does not offer browser sign-in"
+                beforeSignIn.authProviders.none { it.name == "nous" } ->
+                    "This server has no Nous sign-in provider"
+                else -> null
+            }
+            if (blocker != null) {
+                mutableSnapshots.value = beforeSignIn.copy(
+                    authenticationState = AuthenticationState.SignInRequired,
+                    authFailure = blocker,
+                    authFailureAt = nowEpochSeconds(),
+                )
+                return@launch
+            }
 
             mutableSnapshots.value = beforeSignIn.copy(
                 authenticationState = AuthenticationState.SigningIn,
                 connectionError = null,
+                authStage = "browser",
+                authFailure = null,
+                authFailureAt = null,
             )
             try {
                 val tokens = login.signIn(serverOrigin, "nous", openBrowser)
+                // Persist first. The server has already granted this session; a later step failing
+                // (or the process dying while the browser closes) must not cost the user the login.
+                runCatching { tokenStore?.save(serverOrigin, tokens) }
                 currentCoroutineContext().ensureActive()
                 if (generation != currentGeneration || activeOrigin != serverOrigin) return@launch
+                activeTokens = ActiveTokenRecord(serverOrigin, currentGeneration, tokens)
+                mutableSnapshots.value = mutableSnapshots.value.copy(authStage = "authenticate")
                 val authenticated = client.authenticate(serverOrigin, tokens.accessToken)
                 currentCoroutineContext().ensureActive()
                 if (generation != currentGeneration || activeOrigin != serverOrigin) return@launch
-                tokenStore?.save(serverOrigin, tokens)
-                activeTokens = ActiveTokenRecord(serverOrigin, currentGeneration, tokens)
                 mutableSnapshots.value = mutableSnapshots.value.copy(
                     authenticationState = AuthenticationState.Authenticated,
                     connectionError = null,
+                    authStage = "signed-in",
+                    authFailure = null,
+                    authFailureAt = null,
+                    signInRequiredReason = null,
                     durableSessions = authenticated.sessions,
                 )
                 startProjectTreeLoad(
@@ -2926,10 +2960,29 @@ class HermesConnectionViewModel(
                 mutableSnapshots.value = mutableSnapshots.value.copy(
                     authenticationState = AuthenticationState.SignInRequired,
                     connectionError = safeError,
+                    authFailure = safeError,
+                    authFailureAt = nowEpochSeconds(),
                 )
             }
         }
         signInJob = job
+        // A sign-in that ends without publishing a result (cancelled by a transition, or hung past
+        // the browser budget) left the card on "Signing in to Hermes" forever. Say so instead.
+        job.invokeOnCompletion { cause ->
+            viewModelScope.launch {
+                if (mutableSnapshots.value.authenticationState == AuthenticationState.SigningIn) {
+                    val detail = cause?.message?.takeIf(String::isNotBlank)
+                        ?: cause?.javaClass?.simpleName
+                        ?: "unknown"
+                    mutableSnapshots.value = mutableSnapshots.value.copy(
+                        authenticationState = AuthenticationState.SignInRequired,
+                        authFailure = "Sign-in did not finish ($detail)",
+                        authFailureAt = nowEpochSeconds(),
+                        signInRequiredReason = "sign-in aborted: $detail",
+                    )
+                }
+            }
+        }
         return job
     }
 
@@ -7404,16 +7457,197 @@ class HermesConnectionViewModel(
         return refreshClient?.refresh(origin, tokens.refreshToken, tokens.provider)
     }
 
-    private suspend fun publishSignInRequired() {
+    // --- Settings → System / Logs / Skills / MCP ----------------------------------------------
+    // Plain REST reads behind the same auth token as everything else; each one publishes into the
+    // snapshot so the settings screens stay stateless composables.
+
+    private var operationsJob: Job? = null
+    private var pendingAutoSignInOrigin: ServerOrigin? = null
+
+    /**
+     * Hands the sign-in browser opener to the view model so a Cloud hand-off can finish the second
+     * step by itself instead of parking the user on "Sign in required" with a button to press.
+     */
+    fun supplyBrowserOpener(opener: suspend (String) -> Unit) {
+        browserOpener = opener
+    }
+
+    /** True once the model is attached, so a sign-in can start without a UI tap. */
+    val canAutoSignIn: Boolean
+        get() = browserOpener != null
+
+    /** Called after Settings → Cloud applies an agent: connect, then sign in without a second tap. */
+    fun requestSignInAfterCloudConnect(origin: ServerOrigin) {
+        pendingAutoSignInOrigin = origin
+        tryAutoSignIn()
+    }
+
+    private fun tryAutoSignIn() {
+        val origin = activeOrigin ?: return
+        if (pendingAutoSignInOrigin != origin) return
+        if (mutableSnapshots.value.authenticationState != AuthenticationState.SignInRequired) return
+        val opener = browserOpener ?: return
+        pendingAutoSignInOrigin = null
+        signIn(opener)
+    }
+
+    fun loadLogs(file: String = "agent", lines: Int = 200, level: String = "ALL") {
+        val ops = opsClient ?: return
+        operationsJob?.cancel()
+        mutableSnapshots.value = mutableSnapshots.value.copy(
+            logsState = LogsState(file = file, level = level, loading = true),
+        )
+        operationsJob = viewModelScope.launch {
+            try {
+                val rows = withHermesRestOperation { origin, token ->
+                    ops.logs(origin, token, file, lines, level)
+                }
+                mutableSnapshots.value = mutableSnapshots.value.copy(
+                    logsState = LogsState(
+                        file = file,
+                        level = level,
+                        lines = rows,
+                        loadedAt = nowEpochSeconds(),
+                    ),
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                mutableSnapshots.value = mutableSnapshots.value.copy(
+                    logsState = LogsState(
+                        file = file,
+                        level = level,
+                        error = error.operationsMessage("Could not load logs"),
+                    ),
+                )
+            }
+        }
+    }
+
+    fun loadSkills() {
+        val ops = opsClient ?: return
+        val profile = mutableSnapshots.value.selectedProfile
+        operationsJob?.cancel()
+        mutableSnapshots.value = mutableSnapshots.value.copy(
+            skillsState = SkillsState(loading = true),
+        )
+        operationsJob = viewModelScope.launch {
+            try {
+                val rows = withHermesRestOperation { origin, token ->
+                    ops.skills(origin, token, profile)
+                }
+                mutableSnapshots.value = mutableSnapshots.value.copy(
+                    skillsState = SkillsState(rows = rows, loaded = true),
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                mutableSnapshots.value = mutableSnapshots.value.copy(
+                    skillsState = SkillsState(
+                        error = error.operationsMessage("Could not load skills"),
+                    ),
+                )
+            }
+        }
+    }
+
+    fun loadMcpServers() {
+        val ops = opsClient ?: return
+        val profile = mutableSnapshots.value.selectedProfile
+        operationsJob?.cancel()
+        mutableSnapshots.value = mutableSnapshots.value.copy(
+            mcpState = McpState(loading = true),
+        )
+        operationsJob = viewModelScope.launch {
+            try {
+                val rows = withHermesRestOperation { origin, token ->
+                    ops.mcpServers(origin, token, profile)
+                }
+                mutableSnapshots.value = mutableSnapshots.value.copy(
+                    mcpState = McpState(rows = rows, loaded = true),
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                mutableSnapshots.value = mutableSnapshots.value.copy(
+                    mcpState = McpState(error = error.operationsMessage("Could not load MCP servers")),
+                )
+            }
+        }
+    }
+
+    fun setMcpServerEnabled(name: String, enabled: Boolean) {
+        val ops = opsClient ?: return
+        val profile = mutableSnapshots.value.selectedProfile
+        mutableSnapshots.value = mutableSnapshots.value.copy(
+            mcpState = mutableSnapshots.value.mcpState.copy(busyServer = name, error = null),
+        )
+        operationsJob = viewModelScope.launch {
+            try {
+                withHermesRestOperation { origin, token ->
+                    ops.setMcpServerEnabled(origin, token, profile, name, enabled)
+                }
+                loadMcpServers()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                mutableSnapshots.value = mutableSnapshots.value.copy(
+                    mcpState = mutableSnapshots.value.mcpState.copy(
+                        busyServer = null,
+                        error = error.operationsMessage("Could not change this MCP server"),
+                    ),
+                )
+            }
+        }
+    }
+
+    fun restartGateway() {
+        val ops = opsClient ?: return
+        val profile = mutableSnapshots.value.selectedProfile
+        mutableSnapshots.value = mutableSnapshots.value.copy(
+            gatewayRestartState = GatewayRestartState(running = true),
+        )
+        operationsJob = viewModelScope.launch {
+            try {
+                withHermesRestOperation { origin, token ->
+                    ops.restartGateway(origin, token, profile)
+                }
+                mutableSnapshots.value = mutableSnapshots.value.copy(
+                    gatewayRestartState = GatewayRestartState(requested = true),
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                mutableSnapshots.value = mutableSnapshots.value.copy(
+                    gatewayRestartState = GatewayRestartState(
+                        error = error.operationsMessage("Could not restart the gateway"),
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun Exception.operationsMessage(fallback: String): String =
+        (this as? HermesConnectionException)?.message?.takeIf(String::isNotBlank) ?: fallback
+
+    private suspend fun publishSignInRequired(
+        reason: String? = null,
+    ) {
         disconnectProjectMetadata()
         pendingDraftSessions.clear()
         serverDurableIds.clear()
         mutableAttachments.value = emptyMap()
         clearAllSlashCompletions()
+        // The caller frame names the path that dropped the session ("publishSignInRequired" itself
+        // is useless), so a loop is identifiable from the System screen instead of a logcat hunt.
+        val cause = reason
+            ?: Throwable().stackTrace.getOrNull(1)?.methodName
+            ?: "unknown"
         mutableSnapshots.value = mutableSnapshots.value.copy(
             connectionState = ConnectionState.Connected,
             authenticationState = AuthenticationState.SignInRequired,
             connectionError = null,
+            signInRequiredReason = cause,
             durableSessions = emptyList(),
             chatSessions = emptyMap(),
             projects = emptyList(),
@@ -7608,6 +7842,7 @@ class HermesConnectionViewModel(
                 },
                 tokenStore = EncryptedNativeTokenStore(context),
                 refreshClient = HttpHermesNativeRefreshClient(httpClient),
+                opsClient = HermesOpsClient(httpClient),
                 chatConnector = chatConnector,
                 projectConnector = projectConnector,
                 relaySessionFactory = relaySessionFactory,

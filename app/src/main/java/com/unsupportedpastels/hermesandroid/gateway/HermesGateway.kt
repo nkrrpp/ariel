@@ -139,6 +139,25 @@ data class HermesGatewaySnapshot(
     val nativeOAuthSupported: Boolean = false,
     val authProviders: List<HermesAuthProvider> = emptyList(),
     val connectionError: String? = null,
+    /**
+     * Last step the sign-in actually reached ("browser", "exchange", "authenticate", "signed-in").
+     *
+     * Sign-in failures used to leave only a grey "Sign in required" card, so a browser login that
+     * completed server-side looked identical to one that never started. Settings → System shows
+     * this stage next to the failure below, which is how a looping sign-in gets diagnosed without
+     * a logcat session.
+     */
+    val authStage: String? = null,
+    /** Message of the last sign-in failure, kept until the next attempt clears it. */
+    val authFailure: String? = null,
+    /** When [authFailure] happened, in epoch seconds. */
+    val authFailureAt: Long? = null,
+    /** Why the app dropped back to "Sign in required" (token expired, refresh rejected, …). */
+    val signInRequiredReason: String? = null,
+    val logsState: LogsState = LogsState(),
+    val skillsState: SkillsState = SkillsState(),
+    val mcpState: McpState = McpState(),
+    val gatewayRestartState: GatewayRestartState = GatewayRestartState(),
     val durableSessions: List<SessionSummary> = emptyList(),
     val recentSessions: RecentSessionsState = RecentSessionsState(),
     val sessionMetadataSource: CacheSource = CacheSource.Live,
