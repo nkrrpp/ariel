@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -59,6 +60,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -136,6 +138,9 @@ import com.unsupportedpastels.hermesandroid.files.HostFileContent
 import com.unsupportedpastels.hermesandroid.files.HostFileListing
 import com.unsupportedpastels.hermesandroid.theme.LocalHermesSemanticColors
 import kotlinx.coroutines.launch
+import com.unsupportedpastels.mercury.core.composer.AnnotatedBlock
+import com.unsupportedpastels.mercury.core.composer.BlockAnnotation
+import com.unsupportedpastels.mercury.core.composer.BlockAnnotationPolicy
 import com.unsupportedpastels.mercury.core.composer.ComposerAction
 import com.unsupportedpastels.mercury.core.composer.ComposerRejection
 import com.unsupportedpastels.mercury.core.composer.ComposerRoutingPolicy
@@ -251,6 +256,10 @@ internal fun SessionDetailScreen(
         !isNoProjectBucket(session.projectId) &&
         workspacePath == null
     var attachmentError by remember(session.id) { mutableStateOf<String?>(null) }
+    // Block annotations: a question attached to one transcript block. They stay as
+    // composer chips until the next submission carries them as `> block` + question.
+    var blockAnnotations by remember(session.id) { mutableStateOf(emptyList<BlockAnnotation>()) }
+    var annotationTarget by remember(session.id) { mutableStateOf<AnnotatedBlock?>(null) }
     // Keep the exact draft (including whitespace) until the controller acknowledges
     // this submission. Optimistic transcript rows are not acceptance evidence.
     var pendingSend by remember(session.id, voiceInputScopeKey) { mutableStateOf<PendingComposerSend?>(null) }
@@ -601,6 +610,7 @@ internal fun SessionDetailScreen(
                                         }
                                     }
                                     else -> {
+                                        val messageKey = foldedEntryKey(entry, chat)
                                         MarkdownMessage(
                                             renderedText,
                                             loadManagedImage = { path ->
@@ -608,6 +618,13 @@ internal fun SessionDetailScreen(
                                             },
                                             loadManagedVideo = onLoadManagedVideo,
                                             peekManagedVideo = onPeekManagedVideo,
+                                            annotatedBlocks = BlockAnnotationPolicy.annotatedBlockIndices(
+                                                blockAnnotations,
+                                                messageKey,
+                                            ),
+                                            onBlockTap = { blockIndex, quote ->
+                                                annotationTarget = AnnotatedBlock(messageKey, blockIndex, quote)
+                                            },
                                         )
                                     }
                                 }
@@ -834,6 +851,91 @@ internal fun SessionDetailScreen(
                     }
                 }
             }
+            if (blockAnnotations.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    blockAnnotations.forEach { annotation ->
+                        InputChip(
+                            selected = true,
+                            onClick = { annotationTarget = annotation.block },
+                            enabled = attachmentsEnabled,
+                            label = {
+                                Text(
+                                    annotation.question.ifBlank {
+                                        annotation.block.quote.lineSequence()
+                                            .firstOrNull { it.isNotBlank() }
+                                            .orEmpty()
+                                    }.take(48),
+                                    maxLines = 1,
+                                )
+                            },
+                            trailingIcon = { Text("×") },
+                            modifier = Modifier.semantics {
+                                contentDescription = "Edit annotation on this block"
+                            },
+                        )
+                    }
+                }
+            }
+            annotationTarget?.let { target ->
+                val existing = BlockAnnotationPolicy.annotationFor(blockAnnotations, target.key)
+                var question by remember(target.key) { mutableStateOf(existing?.question.orEmpty()) }
+                AlertDialog(
+                    onDismissRequest = { annotationTarget = null },
+                    title = { Text("Ask about this block") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                target.quote.lineSequence()
+                                    .filter { it.isNotBlank() }
+                                    .joinToString("\n")
+                                    .take(280),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 6,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            OutlinedTextField(
+                                value = question,
+                                onValueChange = { question = it },
+                                placeholder = { Text("Your question") },
+                                maxLines = 4,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("Block annotation question"),
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            enabled = question.isNotBlank(),
+                            onClick = {
+                                blockAnnotations = BlockAnnotationPolicy.upsert(blockAnnotations, target, question)
+                                annotationTarget = null
+                            },
+                        ) {
+                            Text(if (existing == null) "Add" else "Save")
+                        }
+                    },
+                    dismissButton = {
+                        Row {
+                            if (existing != null) {
+                                TextButton(
+                                    onClick = {
+                                        blockAnnotations = BlockAnnotationPolicy.remove(blockAnnotations, target.key)
+                                        annotationTarget = null
+                                    },
+                                ) { Text("Delete") }
+                            }
+                            TextButton(onClick = { annotationTarget = null }) { Text("Cancel") }
+                        }
+                    },
+                )
+            }
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -986,7 +1088,9 @@ internal fun SessionDetailScreen(
                             keyboardController?.hide()
                             focusManager.clearFocus()
                             val action = ComposerRoutingPolicy.route(
-                                draft = draft,
+                                // Annotations ride along as `> block` + question, so the
+                                // router sees what will actually be submitted.
+                                draft = BlockAnnotationPolicy.composeDraft(blockAnnotations, draft),
                                 turnActive = chat.isSending && controlledTurn,
                                 hasAttachments = attachments.isNotEmpty() || hostReferences.isNotEmpty(),
                             )
@@ -1030,6 +1134,7 @@ internal fun SessionDetailScreen(
                                         chat.rejectedSubmissionCount,
                                     )
                                     onSend(message)
+                                    blockAnnotations = emptyList()
                                     followBottom = true
                                     transcriptScope.launch {
                                         transcriptListState.scrollToItem(
@@ -1044,7 +1149,7 @@ internal fun SessionDetailScreen(
                             !chat.isQueueSubmitting &&
                             !stopping &&
                             canSubmitDuringActiveTurn &&
-                            (draft.isNotBlank() || attachments.isNotEmpty()),
+                            (draft.isNotBlank() || attachments.isNotEmpty() || blockAnnotations.isNotEmpty()),
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,

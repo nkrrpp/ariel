@@ -1,6 +1,7 @@
 package com.unsupportedpastels.hermesandroid.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.Layout
@@ -111,6 +114,17 @@ internal data class MarkdownTableBlock(
     val alignments: List<MarkdownTableAlignment>,
     val rows: List<List<MarkdownTableCell>>,
 ) : MarkdownBlock
+
+/** Quote handed to the annotation composer when a block is tapped. */
+internal fun markdownBlockQuote(block: MarkdownBlock): String = when (block) {
+    is MarkdownTextBlock -> block.plainText
+    is MarkdownCodeBlock -> block.code
+    is MarkdownImageBlock -> block.url
+    is MarkdownVideoBlock -> block.url
+    is MarkdownTableBlock -> (listOf(block.header) + block.rows).joinToString("\n") { row ->
+        row.joinToString(" | ") { it.plainText }
+    }
+}
 
 private val unorderedListPattern = Regex("^(\\s*)[-+*]\\s+(.+)$")
 private val orderedListPattern = Regex("^(\\s*)(\\d+[.)])\\s+(.+)$")
@@ -551,6 +565,8 @@ internal fun MarkdownMessage(
     loadManagedImage: (suspend (String) -> ByteArray)? = null,
     loadManagedVideo: (suspend (String) -> Result<ManagedVideoMedia>)? = null,
     peekManagedVideo: (suspend (String) -> ManagedVideoMedia?)? = null,
+    annotatedBlocks: Set<Int> = emptySet(),
+    onBlockTap: ((blockIndex: Int, quote: String) -> Unit)? = null,
 ) {
     val displayText = remember(text) { compactEmbeddedPayloads(text) }
     var requestedCharacters by rememberSaveable(displayText) {
@@ -571,20 +587,40 @@ internal fun MarkdownMessage(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                blocks.forEach { block ->
-                    when (block) {
-                        is MarkdownTextBlock -> MarkdownText(block)
-                        is MarkdownCodeBlock -> MarkdownCode(block)
-                        is MarkdownImageBlock -> RemoteMediaImage(
-                            source = block.url,
-                            loadManagedImage = loadManagedImage,
-                        )
-                        is MarkdownVideoBlock -> ManagedVideoBlock(
-                            source = block.url,
-                            onLoadManagedVideo = loadManagedVideo,
-                            onPeekManagedVideo = peekManagedVideo,
-                        )
-                        is MarkdownTableBlock -> MarkdownTable(block)
+                blocks.forEachIndexed { index, block ->
+                    // A block is the annotation unit: tapping it opens a question box, and an
+                    // annotated block keeps a tinted background so the chip has a visible anchor.
+                    val tapHandler = onBlockTap
+                    val blockModifier = if (tapHandler == null) {
+                        Modifier
+                    } else {
+                        Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { tapHandler(index, markdownBlockQuote(block)) }
+                            .background(
+                                if (index in annotatedBlocks) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                                } else {
+                                    Color.Transparent
+                                },
+                            )
+                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                    }
+                    Box(modifier = blockModifier) {
+                        when (block) {
+                            is MarkdownTextBlock -> MarkdownText(block)
+                            is MarkdownCodeBlock -> MarkdownCode(block)
+                            is MarkdownImageBlock -> RemoteMediaImage(
+                                source = block.url,
+                                loadManagedImage = loadManagedImage,
+                            )
+                            is MarkdownVideoBlock -> ManagedVideoBlock(
+                                source = block.url,
+                                onLoadManagedVideo = loadManagedVideo,
+                                onPeekManagedVideo = peekManagedVideo,
+                            )
+                            is MarkdownTableBlock -> MarkdownTable(block)
+                        }
                     }
                 }
             }

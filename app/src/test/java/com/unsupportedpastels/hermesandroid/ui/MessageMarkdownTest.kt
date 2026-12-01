@@ -412,4 +412,14 @@ class MessageMarkdownTest {
         assertEquals("Second", (blocks[1] as MarkdownTextBlock).plainText)
         assertNull((blocks[1] as MarkdownTextBlock).prefix)
     }
+
+    @Test
+    fun blockQuoteCarriesTheBlockTextThatAnAnnotationSends() {
+        val blocks = parseMessageMarkdown(
+            "- item one\n\n```kotlin\nval answer = 42\n```\n\n| a | b |\n| - | - |\n| 1 | 2 |",
+        )
+        assertEquals("item one", markdownBlockQuote(blocks[0]))
+        assertEquals("val answer = 42", markdownBlockQuote(blocks[1]))
+        assertEquals("a | b\n1 | 2", markdownBlockQuote(blocks[2]))
+    }
 }
