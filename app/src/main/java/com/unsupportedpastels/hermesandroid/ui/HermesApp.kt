@@ -700,6 +700,11 @@ fun HermesApp(
                         onRetryConnection()
                     },
                     onDismiss = { connectionSheetOpen = false },
+                    onOpenSystem = {
+                        connectionSheetOpen = false
+                        openServerSettings()
+                        backStack.add(SettingsSystemRoute)
+                    },
                 )
             }
             Box(

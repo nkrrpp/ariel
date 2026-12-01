@@ -160,6 +160,13 @@ internal fun ComposerActivityLine(
         ActivityLineKind.Reconnecting -> stringResource(R.string.activity_reconnecting)
         ActivityLineKind.Sending -> stringResource(R.string.activity_sending)
         ActivityLineKind.Stale -> stringResource(R.string.activity_no_response)
+        ActivityLineKind.Starting -> stringResource(R.string.activity_starting)
+        ActivityLineKind.Thinking -> stringResource(R.string.activity_thinking)
+        ActivityLineKind.Reporting -> stringResource(R.string.activity_reporting)
+        ActivityLineKind.Compacting -> stringResource(R.string.activity_compacting)
+        // These embed live detail (tool name, context, milestone, child count).
+        ActivityLineKind.Preparing, ActivityLineKind.Running,
+        ActivityLineKind.WaitingForTool, ActivityLineKind.Delegating,
         ActivityLineKind.Working, ActivityLineKind.Background,
         ActivityLineKind.Hidden, ActivityLineKind.Connecting,
         -> state.label

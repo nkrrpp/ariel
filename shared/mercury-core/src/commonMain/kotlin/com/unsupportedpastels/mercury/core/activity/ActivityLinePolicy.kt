@@ -26,7 +26,26 @@ data class ActivityLineInput(
 )
 
 enum class ActivityLineKind {
-    Hidden, NeedsYou, Stopping, ConnectionLost, Connecting, Reconnecting, Sending, Working, Stale, Background,
+    Hidden, NeedsYou, Stopping, ConnectionLost, Connecting, Reconnecting, Sending,
+    /** Submitted; the model has produced nothing yet. */
+    Starting,
+    /** Reasoning is streaming. */
+    Thinking,
+    /** The model is composing a tool call. */
+    Preparing,
+    /** A tool is running. */
+    Running,
+    /** A tool has been running without any new event for a while. */
+    WaitingForTool,
+    /** The final answer is streaming. */
+    Reporting,
+    /** Child agents are working for this turn. */
+    Delegating,
+    /** Context is being compressed. */
+    Compacting,
+    /** Fallback: a host status we do not classify. */
+    Working,
+    Stale, Background,
 }
 
 data class ActivityLineState(
@@ -44,6 +63,12 @@ object ActivityLinePolicy {
      */
     const val STALE_QUIET_MILLIS: Long = 8_000L
 
+    /** A running tool with no new event for this long is "held", not "running". */
+    const val TOOL_HOLD_QUIET_MILLIS: Long = 3_000L
+
+    /** Submitted, but the model has produced nothing yet: "starting", not "thinking". */
+    const val FIRST_SIGNAL_MILLIS: Long = 3_000L
+
     fun decide(input: ActivityLineInput): ActivityLineState = with(input) {
         when {
             awaitingUser -> ActivityLineState(ActivityLineKind.NeedsYou, "Needs you", false, false)
@@ -56,16 +81,71 @@ object ActivityLinePolicy {
             connectionPhase == "connecting" -> ActivityLineState(ActivityLineKind.Hidden, "", false, false)
             connectionPhase == "reconnecting" -> ActivityLineState(ActivityLineKind.Reconnecting, "Reconnecting", false, false)
             connectionPhase == "submitting" || pendingSubmission -> ActivityLineState(ActivityLineKind.Sending, "Sending", isSending, false)
-            isSending -> if (isQuiet) {
-                ActivityLineState(ActivityLineKind.Stale, "No response", false, true)
-            } else {
-                ActivityLineState(ActivityLineKind.Working, workingLabel(input), true, true)
-            }
+            isSending -> workingState(input)
             activeChildCount > 0 -> ActivityLineState(ActivityLineKind.Background,
                 "$activeChildCount background ${if (activeChildCount == 1) "task" else "tasks"}", true, false)
             else -> ActivityLineState(ActivityLineKind.Hidden, "", false, false)
         }
     }
+
+    /**
+     * One running turn, named by what it is actually doing. Each branch is a signal the app
+     * already receives, so the line never has to guess and never collapses everything into
+     * a single "Thinking".
+     */
+    private fun workingState(input: ActivityLineInput): ActivityLineState = with(input) {
+        val quiet = quietMillis
+        when {
+            // No event for a long time: say so instead of pulsing.
+            isQuiet -> ActivityLineState(ActivityLineKind.Stale, "No response", false, true)
+            // The answer is being written: an assistant reports, it does not "write".
+            streamingAnswer -> ActivityLineState(ActivityLineKind.Reporting, "Reporting", true, true)
+            streamingReasoning -> ActivityLineState(ActivityLineKind.Thinking, "Thinking it through", true, true)
+            runningToolNames.isNotEmpty() -> {
+                val tool = runningToolNames.first()
+                val context = runningToolContext?.trim()?.takeIf(String::isNotBlank)?.take(48)
+                if (quiet != null && quiet >= TOOL_HOLD_QUIET_MILLIS) {
+                    ActivityLineState(ActivityLineKind.WaitingForTool, "Holding on $tool", true, true)
+                } else {
+                    ActivityLineState(
+                        ActivityLineKind.Running,
+                        toolPresentVerb(tool) + context?.let { " · $it" }.orEmpty(),
+                        true,
+                        true,
+                    )
+                }
+            }
+            statusKind == "tool.generating" -> {
+                val tool = generating.matchEntire(statusText.orEmpty().trim())?.groupValues?.get(1)
+                ActivityLineState(
+                    ActivityLineKind.Preparing,
+                    tool?.let { "Drafting the $it call" } ?: "Drafting a tool call",
+                    true,
+                    true,
+                )
+            }
+            isCompacting -> ActivityLineState(ActivityLineKind.Compacting, "Tidying the notes", true, true)
+            !statusText.isNullOrBlank() -> ActivityLineState(ActivityLineKind.Working, statusText.trim().take(80), true, true)
+            !inProgressTodo.isNullOrBlank() ->
+                ActivityLineState(ActivityLineKind.Running, inProgressTodo.trim().take(80), true, true)
+            activeChildCount > 0 -> ActivityLineState(
+                ActivityLineKind.Delegating,
+                "Delegating to $activeChildCount ${if (activeChildCount == 1) "helper" else "helpers"}",
+                true,
+                true,
+            )
+            quiet != null && quiet >= FIRST_SIGNAL_MILLIS ->
+                ActivityLineState(ActivityLineKind.Thinking, "Thinking it through", true, true)
+            else -> ActivityLineState(ActivityLineKind.Starting, "Getting started", true, true)
+        }
+    }
+
+    /** Context compression shows up as a status, not as a tool. */
+    private val ActivityLineInput.isCompacting: Boolean
+        get() {
+            val text = "${statusKind.orEmpty()} ${statusText.orEmpty()}".lowercase()
+            return text.contains("compact") || text.contains("compress")
+        }
 
     private val generating = Regex("^Generating\\s+(\\S+)\\s+arguments(?:…|\\.\\.\\.)?$", RegexOption.IGNORE_CASE)
 
@@ -76,20 +156,6 @@ object ActivityLinePolicy {
     private val ActivityLineInput.isQuiet: Boolean
         get() = !streamingAnswer && !streamingReasoning &&
             quietMillis != null && quietMillis >= STALE_QUIET_MILLIS
-
-    private fun workingLabel(input: ActivityLineInput): String = with(input) {
-        when {
-            runningToolNames.isNotEmpty() -> toolPresentVerb(runningToolNames.first()) +
-                runningToolContext?.trim()?.takeIf(String::isNotBlank)?.take(48)?.let { " · $it" }.orEmpty()
-            streamingAnswer -> "Writing"
-            statusKind == "tool.generating" -> generating.matchEntire(statusText.orEmpty().trim())
-                ?.groupValues?.get(1)?.let(::toolPresentVerb) ?: "Working"
-            !statusText.isNullOrBlank() -> statusText.trim().take(80)
-            !inProgressTodo.isNullOrBlank() -> inProgressTodo.trim().take(80)
-            streamingReasoning -> "Thinking"
-            else -> "Thinking"
-        }
-    }
 
     fun toolPresentVerb(toolName: String): String {
         val name = toolName.lowercase()
@@ -126,9 +192,27 @@ data class ActivityLineHoldState(
 object ActivityLineHold {
     const val QUIET_MILLIS = 1_200L
 
+    /**
+     * Kinds whose label churns while a turn runs. Their changes are held briefly so a
+     * tool call that starts and finishes inside a second does not flash the line.
+     */
+    private val HELD_KINDS = setOf(
+        ActivityLineKind.Working,
+        ActivityLineKind.Starting,
+        ActivityLineKind.Thinking,
+        ActivityLineKind.Preparing,
+        ActivityLineKind.Running,
+        ActivityLineKind.WaitingForTool,
+        ActivityLineKind.Reporting,
+        ActivityLineKind.Delegating,
+        ActivityLineKind.Compacting,
+    )
+
+    fun isHeld(kind: ActivityLineKind): Boolean = kind in HELD_KINDS
+
     fun step(previous: ActivityLineHoldState, candidate: ActivityLineState, nowMillis: Long): ActivityLineHoldState {
         val shown = previous.shown
-        if (shown == null || candidate.kind != shown.kind || candidate.kind != ActivityLineKind.Working ||
+        if (shown == null || candidate.kind != shown.kind || !isHeld(candidate.kind) ||
             candidate.label == shown.label || candidate.animated != shown.animated || candidate.showTimer != shown.showTimer
         ) return ActivityLineHoldState(candidate, null, nowMillis)
         if (previous.candidate?.label != candidate.label || nowMillis < previous.candidateSinceMillis) {

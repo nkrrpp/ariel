@@ -30,7 +30,9 @@ class ActivityLinePolicyTest {
         input = input.copy(connectionPhase = "idle", pendingSubmission = true)
         expect(ActivityLineKind.Sending, "Sending", true)
         input = input.copy(pendingSubmission = false)
-        expect(ActivityLineKind.Working, "Thinking", true, true)
+        // Nothing has arrived yet, but two child agents are already working: that is the
+        // most specific thing this turn can say.
+        expect(ActivityLineKind.Delegating, "Delegating to 2 helpers", true, true)
         input = input.copy(isSending = false, connectionLost = true)
         expect(ActivityLineKind.ConnectionLost, "Connection lost", false)
         input = input.copy(connectionLost = false)
@@ -41,38 +43,60 @@ class ActivityLinePolicyTest {
         expect(ActivityLineKind.Hidden, "", false)
     }
 
-    @Test fun workingLabelRanksAndBounds() {
-        var input = idle.copy(isSending = true, runningToolNames = listOf("terminal", "patch"),
-            runningToolContext = "  " + "x".repeat(60) + "  ", statusKind = "tool.generating",
-            statusText = "Generating read_file arguments…", streamingAnswer = true,
-            inProgressTodo = "Milestone", streamingReasoning = true)
-        fun label(value: String) = assertEquals(working(value), ActivityLinePolicy.decide(input))
-        label("Running · " + "x".repeat(48))
+    @Test fun eachSignalNamesWhatTheTurnIsDoing() {
+        // A tool wins over everything else while it runs, and its context is bounded.
+        var input = idle.copy(isSending = true, runningToolNames = listOf("terminal"),
+            runningToolContext = "  " + "x".repeat(60) + "  ")
+        assertEquals(ActivityLineState(ActivityLineKind.Running, "Running · " + "x".repeat(48), true, true),
+            ActivityLinePolicy.decide(input))
         input = input.copy(runningToolContext = "  ")
-        label("Running")
-        input = input.copy(runningToolNames = emptyList())
-        label("Writing")
-        input = input.copy(streamingAnswer = false)
-        label("Exploring")
-        input = input.copy(statusText = "Malformed")
-        label("Working")
+        assertEquals("Running", ActivityLinePolicy.decide(input).label)
+        // Answer text streams: an assistant reports.
+        input = input.copy(runningToolNames = emptyList(), streamingAnswer = true)
+        assertEquals(ActivityLineState(ActivityLineKind.Reporting, "Reporting", true, true),
+            ActivityLinePolicy.decide(input))
+        // Reasoning streams, with no answer text yet.
+        input = input.copy(streamingAnswer = false, streamingReasoning = true)
+        assertEquals(ActivityLineState(ActivityLineKind.Thinking, "Thinking it through", true, true),
+            ActivityLinePolicy.decide(input))
+        // The model is composing a tool call.
+        input = input.copy(streamingReasoning = false, statusKind = "tool.generating",
+            statusText = "Generating read_file arguments…")
+        assertEquals(ActivityLineState(ActivityLineKind.Preparing, "Drafting the read_file call", true, true),
+            ActivityLinePolicy.decide(input))
+        // Context compression is its own state.
+        input = input.copy(statusKind = "status.update", statusText = "Compacting context…")
+        assertEquals(ActivityLineState(ActivityLineKind.Compacting, "Tidying the notes", true, true),
+            ActivityLinePolicy.decide(input))
+        // Any other host status is shown verbatim, bounded.
         input = input.copy(statusKind = "status.update", statusText = "  " + "s".repeat(90) + "  ")
-        label("s".repeat(80))
-        input = input.copy(statusText = " ", streamingAnswer = true)
-        label("Writing")
-        input = input.copy(streamingAnswer = false, inProgressTodo = "t".repeat(90))
-        label("t".repeat(80))
+        assertEquals(ActivityLineState(ActivityLineKind.Working, "s".repeat(80), true, true),
+            ActivityLinePolicy.decide(input))
+        // A milestone stands in for the status when there is none.
+        input = input.copy(statusText = " ", inProgressTodo = "t".repeat(90))
+        assertEquals(ActivityLineState(ActivityLineKind.Running, "t".repeat(80), true, true),
+            ActivityLinePolicy.decide(input))
+        // Nothing at all yet: starting, not thinking.
         input = input.copy(inProgressTodo = " ")
-        label("Thinking")
-        input = input.copy(streamingReasoning = false)
-        label("Thinking")
+        assertEquals(ActivityLineState(ActivityLineKind.Starting, "Getting started", true, true),
+            ActivityLinePolicy.decide(input))
+    }
+
+    @Test fun aSlowToolIsHeldRatherThanLeftRunning() {
+        val running = idle.copy(isSending = true, runningToolNames = listOf("terminal"), quietMillis = 1_000)
+        assertEquals(ActivityLineKind.Running, ActivityLinePolicy.decide(running).kind)
+        assertEquals(ActivityLineKind.Running,
+            ActivityLinePolicy.decide(running.copy(quietMillis = ActivityLinePolicy.TOOL_HOLD_QUIET_MILLIS - 1)).kind)
+        val held = ActivityLinePolicy.decide(running.copy(quietMillis = ActivityLinePolicy.TOOL_HOLD_QUIET_MILLIS))
+        assertEquals(ActivityLineKind.WaitingForTool, held.kind)
+        assertEquals("Holding on terminal", held.label)
     }
 
     @Test fun localPendingAndReconnectAreNotProofOfServerWork() {
         assertEquals(false, ActivityLinePolicy.decide(idle.copy(pendingSubmission = true)).animated)
         assertEquals(false, ActivityLinePolicy.decide(idle.copy(isSending = true, connectionPhase = "reconnecting")).animated)
         assertEquals(true, ActivityLinePolicy.decide(idle.copy(isSending = true, connectionPhase = "submitting")).animated)
-        assertEquals("Writing", ActivityLinePolicy.decide(idle.copy(isSending = true, streamingAnswer = true,
+        assertEquals("Reporting", ActivityLinePolicy.decide(idle.copy(isSending = true, streamingAnswer = true,
             statusText = "Old status", statusKind = "status.update")).label)
     }
 
@@ -117,18 +141,20 @@ class ActivityLinePolicyTest {
 
     @Test fun aQuietTurnSaysSoInsteadOfPulsing() {
         val running = idle.copy(isSending = true, quietMillis = null)
-        assertEquals(ActivityLineKind.Working, ActivityLinePolicy.decide(running).kind)
-        // Just under the threshold, and right at it.
-        assertEquals(ActivityLineKind.Working, ActivityLinePolicy.decide(running.copy(quietMillis = 7_999)).kind)
+        assertEquals(ActivityLineKind.Starting, ActivityLinePolicy.decide(running).kind)
+        // Silent but not yet stale: the model is still thinking it over.
+        assertEquals(ActivityLineKind.Thinking,
+            ActivityLinePolicy.decide(running.copy(quietMillis = ActivityLinePolicy.FIRST_SIGNAL_MILLIS)).kind)
+        assertEquals(ActivityLineKind.Thinking, ActivityLinePolicy.decide(running.copy(quietMillis = 7_999)).kind)
         val stale = ActivityLinePolicy.decide(running.copy(quietMillis = 8_000))
         assertEquals(ActivityLineKind.Stale, stale.kind)
         assertEquals("No response", stale.label)
         assertEquals(false, stale.animated)
         assertEquals(true, stale.showTimer)
-        // Writing is an event: streaming text or reasoning never goes stale.
-        assertEquals(ActivityLineKind.Working,
+        // Streaming text or reasoning is itself an event, so it never reads as stale.
+        assertEquals(ActivityLineKind.Reporting,
             ActivityLinePolicy.decide(running.copy(quietMillis = 60_000, streamingAnswer = true)).kind)
-        assertEquals(ActivityLineKind.Working,
+        assertEquals(ActivityLineKind.Thinking,
             ActivityLinePolicy.decide(running.copy(quietMillis = 60_000, streamingReasoning = true)).kind)
         // A turn that needs the user still says so, stale or not.
         assertEquals(ActivityLineKind.NeedsYou,
@@ -137,7 +163,7 @@ class ActivityLinePolicyTest {
 
     @Test fun kindChangesAndHiddenAdoptImmediately() {
         val shown = ActivityLineHoldState(working("Thinking"), working("Running"), 100)
-        for (kind in ActivityLineKind.entries.filter { it != ActivityLineKind.Working }) {
+        for (kind in ActivityLineKind.entries.filterNot(ActivityLineHold::isHeld)) {
             val candidate = ActivityLineState(kind, kind.name, false, false)
             assertEquals(candidate, ActivityLineHold.step(shown, candidate, 101).shown)
             assertEquals(candidate.copy(label = "New"), ActivityLineHold.step(

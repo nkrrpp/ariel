@@ -7,6 +7,7 @@
     <string name="connection_disconnected">Disconnected</string>
     <string name="connection_sign_in_required">Sign in required</string>
     <string name="connection_description">Connection: %1$s</string>
+    <string name="connection_open_system">Open System</string>
     <string name="connection_retry">Retry connection</string>
 
     <!-- Composer activity line -->
@@ -18,6 +19,10 @@
     <string name="activity_no_response">No response</string>
     <string name="activity_background_one">1 background task</string>
     <string name="activity_background_many">%1$d background tasks</string>
+    <string name="activity_starting">Getting started</string>
+    <string name="activity_thinking">Thinking it through</string>
+    <string name="activity_reporting">Reporting</string>
+    <string name="activity_compacting">Tidying the notes</string>
     <string name="activity_description">Activity: %1$s</string>
 
     <!-- Composer -->
@@ -55,5 +60,6 @@
     <string name="system_restart_title">Restart the gateway?</string>
     <string name="system_restart_body">Running turns stop. The app reconnects when the gateway is back.</string>
     <string name="system_restart_confirm">Restart</string>
+    <string name="system_copy_diagnostics">Copy diagnostics</string>
     <string name="system_cancel">Cancel</string>
 </resources>

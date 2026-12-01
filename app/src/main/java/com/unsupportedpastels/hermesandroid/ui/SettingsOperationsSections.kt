@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import com.unsupportedpastels.hermesandroid.R
@@ -50,6 +51,30 @@ data class SettingsOperations(
     val onSetMcpEnabled: (name: String, enabled: Boolean) -> Unit = { _, _ -> },
 )
 
+/** Plain-text bundle for a bug report; nothing here is generated away from the device. */
+private fun diagnosticsReport(
+    snapshot: HermesGatewaySnapshot,
+    operations: SettingsOperations,
+    serverAddress: String?,
+): String = buildString {
+    appendLine("app ${operations.appVersion.ifBlank { "unknown" }}")
+    appendLine("server ${serverAddress ?: "not configured"} (${snapshot.serverVersion ?: "unknown"})")
+    appendLine("connection ${snapshot.connectionState.name} / ${snapshot.authenticationState.name}")
+    snapshot.connectionError?.let { appendLine("error $it") }
+    if (snapshot.connectionTransitions.isNotEmpty()) {
+        appendLine("-- transitions (newest first)")
+        snapshot.connectionTransitions.take(8).forEach { appendLine(it.describe()) }
+    }
+    if (snapshot.sendTimings.isNotEmpty()) {
+        appendLine("-- sends")
+        snapshot.sendTimings.forEach { appendLine(it.describe()) }
+    }
+    if (snapshot.droppedSends.isNotEmpty()) {
+        appendLine("-- refused sends")
+        snapshot.droppedSends.forEach { appendLine(it.reason) }
+    }
+}
+
 private fun AuthenticationState.label(): String = when (this) {
     AuthenticationState.Unknown -> "Unknown"
     AuthenticationState.NotRequired -> "Not required"
@@ -71,6 +96,7 @@ internal fun SystemSettingsSection(
     operations: SettingsOperations,
     serverAddress: String? = null,
 ) {
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val restart = snapshot.gatewayRestartState
     var confirmRestart by remember { mutableStateOf(false) }
     Column(
@@ -131,6 +157,12 @@ internal fun SystemSettingsSection(
                 )
             }
         }
+        TextButton(
+            onClick = {
+                // One blob for a bug report: state, history, timings, refusals.
+                clipboard.setText(AnnotatedString(diagnosticsReport(snapshot, operations, serverAddress)))
+            },
+        ) { Text(stringResource(R.string.system_copy_diagnostics)) }
         if (snapshot.droppedSends.isNotEmpty()) {
             // Why a send did nothing: the local refusal reason, not a guess.
             SystemRow("Refused sends", "${snapshot.droppedSends.size} · ${snapshot.droppedSends.first().reason}")

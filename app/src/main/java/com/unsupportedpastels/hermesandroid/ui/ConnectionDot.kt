@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,7 +50,9 @@ internal fun connectionDotColor(state: ConnectionDotState): Color = when (state)
     ConnectionDotState.Connected -> Color(0xFF22C55E)
     ConnectionDotState.Reconnecting -> Color(0xFFD9A521)
     ConnectionDotState.Disconnected -> Color(0xFFDC2626)
-    ConnectionDotState.SignInRequired -> Color(0xFFEA580C)
+    // Violet, not orange: amber already means "retrying", and two warm hues a shade apart
+    // are indistinguishable on a 10dp dot.
+    ConnectionDotState.SignInRequired -> Color(0xFF7C3AED)
 }
 
 /** Localized label; the resource is looked up here so tests read the same English text. */
@@ -107,6 +110,8 @@ internal fun ConnectionStatusSheet(
     connectionError: String?,
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
+    /** Diagnostics live in Settings → System; the sheet is one tap from it. */
+    onOpenSystem: (() -> Unit)? = null,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState()) {
         Column(
@@ -126,7 +131,12 @@ internal fun ConnectionStatusSheet(
             connectionError?.takeIf(String::isNotBlank)?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
-            TextButton(onClick = onRetry) { Text(stringResource(R.string.connection_retry)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = onRetry) { Text(stringResource(R.string.connection_retry)) }
+                onOpenSystem?.let { open ->
+                    TextButton(onClick = open) { Text(stringResource(R.string.connection_open_system)) }
+                }
+            }
         }
     }
 }
