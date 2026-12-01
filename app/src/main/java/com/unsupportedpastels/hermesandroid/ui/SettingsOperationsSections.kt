@@ -91,11 +91,44 @@ internal fun SystemSettingsSection(
         if (snapshot.relayTargetLabel != null) {
             SystemRow("Relay", snapshot.relayTargetLabel)
         }
+        if (snapshot.connectionTransitions.isNotEmpty()) {
+            val dayAgo = System.currentTimeMillis() - 24L * 60L * 60L * 1_000L
+            val lastDay = snapshot.connectionTransitions.filter { it.atMillis >= dayAgo }
+            if (lastDay.isNotEmpty()) {
+                // Counts, not prose: "3× sign-in required" names a token problem,
+                // "11× recovering" names a transport one.
+                SystemRow(
+                    "Last 24h",
+                    lastDay.groupingBy { it.to }.eachCount().entries
+                        .sortedByDescending { it.value }
+                        .take(3)
+                        .joinToString(" · ") { "${it.value}× ${it.key}" },
+                )
+            }
+            snapshot.connectionTransitions.take(8).forEach { transition ->
+                Text(
+                    transition.describe(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
 
         HorizontalDivider()
         Text("App", style = MaterialTheme.typography.titleMedium)
         SystemRow("Version", operations.appVersion.ifBlank { "unknown" })
         ForkUpdateItem()
+
+        HorizontalDivider()
+        Text("Alerts", style = MaterialTheme.typography.titleMedium)
+        Text(
+            // No push channel: the app posts these itself, so Android's background
+            // restrictions decide whether a finished turn can reach the phone.
+            "Turn alerts are posted by the app. Allow unrestricted battery use for Ariel, " +
+                "or they wait until the app is opened.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
         HorizontalDivider()
         Text("Gateway", style = MaterialTheme.typography.titleMedium)

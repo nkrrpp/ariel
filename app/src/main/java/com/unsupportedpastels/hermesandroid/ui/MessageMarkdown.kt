@@ -2,6 +2,7 @@ package com.unsupportedpastels.hermesandroid.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +22,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -567,6 +570,8 @@ internal fun MarkdownMessage(
     peekManagedVideo: (suspend (String) -> ManagedVideoMedia?)? = null,
     annotatedBlocks: Set<Int> = emptySet(),
     onBlockTap: ((blockIndex: Int, quote: String) -> Unit)? = null,
+    /** Left swipe on a block: quote it into the composer instead of opening an annotation. */
+    onBlockQuote: ((blockIndex: Int, quote: String) -> Unit)? = null,
 ) {
     val displayText = remember(text) { compactEmbeddedPayloads(text) }
     var requestedCharacters by rememberSaveable(displayText) {
@@ -591,12 +596,41 @@ internal fun MarkdownMessage(
                     // A block is the annotation unit: tapping it opens a question box, and an
                     // annotated block keeps a tinted background so the chip has a visible anchor.
                     val tapHandler = onBlockTap
-                    val blockModifier = if (tapHandler == null) {
+                    val quoteHandler = onBlockQuote
+                    val swipeDistance = with(LocalDensity.current) { 64.dp.toPx() }
+                    val blockModifier = if (tapHandler == null && quoteHandler == null) {
                         Modifier
                     } else {
                         Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .clickable { tapHandler(index, markdownBlockQuote(block)) }
+                            .then(
+                                if (quoteHandler == null) {
+                                    Modifier
+                                } else {
+                                    Modifier.pointerInput(index, block) {
+                                        var dragged = 0f
+                                        detectHorizontalDragGestures(
+                                            onDragStart = { dragged = 0f },
+                                            onDragEnd = {
+                                                if (dragged <= -swipeDistance) {
+                                                    quoteHandler(index, markdownBlockQuote(block))
+                                                }
+                                            },
+                                            onDragCancel = { dragged = 0f },
+                                        ) { change, dragAmount ->
+                                            change.consume()
+                                            dragged += dragAmount
+                                        }
+                                    }
+                                },
+                            )
+                            .then(
+                                if (tapHandler == null) {
+                                    Modifier
+                                } else {
+                                    Modifier.clickable { tapHandler(index, markdownBlockQuote(block)) }
+                                },
+                            )
                             .background(
                                 if (index in annotatedBlocks) {
                                     MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)

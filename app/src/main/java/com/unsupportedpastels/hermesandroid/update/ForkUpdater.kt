@@ -46,9 +46,18 @@ class ForkUpdater(
 
     /** Returns the published build only when it is newer than [currentVersionCode]. */
     suspend fun check(currentVersionCode: Int): ForkUpdate? = runCatching {
-        val manifest = json.decodeFromString<ForkUpdate>(fetch(ForkUpdatePolicy.manifestUrl).decodeToString())
-        manifest.takeIf { ForkUpdatePolicy.isNewer(it, currentVersionCode) }
+        checkOrThrow(currentVersionCode)
     }.getOrNull()
+
+    /**
+     * Same lookup, but a failed or unparsable manifest surfaces instead of reading as
+     * "up to date". A cached or blocked response used to look exactly like a phone
+     * that already had the newest build.
+     */
+    suspend fun checkOrThrow(currentVersionCode: Int): ForkUpdate? {
+        val manifest = json.decodeFromString<ForkUpdate>(fetch(ForkUpdatePolicy.manifestUrl).decodeToString())
+        return manifest.takeIf { ForkUpdatePolicy.isNewer(it, currentVersionCode) }
+    }
 
     /**
      * Streams the APK into [target] and returns it once the bytes match the manifest.
@@ -130,6 +139,12 @@ private suspend fun fetchBytes(url: String): ByteArray = withContext(Dispatchers
         readTimeout = 20_000
         instanceFollowRedirects = true
         requestMethod = "GET"
+        // The dist repo answers from a rolling `latest` tag behind a CDN. A cached
+        // manifest keeps offering the build the phone already installed, which reads
+        // as "you are up to date" while a newer APK exists.
+        useCaches = false
+        setRequestProperty("Cache-Control", "no-cache")
+        setRequestProperty("Pragma", "no-cache")
     }
     try {
         if (connection.responseCode !in 200..299) error("HTTP ${connection.responseCode}")

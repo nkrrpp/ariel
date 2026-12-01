@@ -49,6 +49,12 @@ open class HermesChatException(
 open class HermesChatProtocolException(
     message: String,
     cause: Throwable? = null,
+    /**
+     * JSON-RPC error code the host answered with, when this came from a failed RPC.
+     * `command.dispatch` uses 4018 for "not a command I dispatch" (worker commands
+     * such as `/help`), which the client retries over `slash.exec`.
+     */
+    val rpcCode: Long? = null,
 ) : HermesChatException(message, cause)
 
 class HermesChatMethodNotFoundException(

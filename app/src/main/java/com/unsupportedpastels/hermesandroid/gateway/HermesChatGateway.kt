@@ -680,6 +680,24 @@ class HermesChatConnection internal constructor(
         return result
     }
 
+    override suspend fun runSlashCommand(
+        command: String,
+        runtimeSessionId: RuntimeSessionId?,
+        profile: String?,
+    ): String {
+        // `slash.exec` is session-scoped on the host: without a live runtime there
+        // is nothing to run the command against, and the host answers 4001.
+        val runtimeId = runtimeSessionId
+            ?: throw HermesChatProtocolException("This session is not open yet")
+        val params = buildJsonObject {
+            put("session_id", boundedRpcInput(runtimeId.value, HERMES_CHAT_MAX_EVENT_ID_CHARS, "runtime session ID"))
+            put("command", boundedRpcInput(command, HERMES_CHAT_MAX_EVENT_TEXT_CHARS, "slash command"))
+            profile?.takeIf(String::isNotBlank)?.let { put("profile", it) }
+        }
+        val result = request("slash.exec", params)
+        return result.stringValue("output")?.takeIf(String::isNotBlank) ?: "Done"
+    }
+
     override suspend fun loadModelOptions(runtimeSessionId: RuntimeSessionId): ModelOptions {
         val params = buildJsonObject {
             put("session_id", boundedRpcInput(runtimeSessionId.value, HERMES_CHAT_MAX_EVENT_ID_CHARS, "runtime session ID"))
@@ -881,7 +899,7 @@ class HermesChatConnection internal constructor(
             }
             val suffix = code?.let { " ($it)" }.orEmpty()
             deferred.completeExceptionally(
-                HermesChatProtocolException("Hermes RPC request failed$suffix"),
+                HermesChatProtocolException("Hermes RPC request failed$suffix", rpcCode = code),
             )
             return
         }

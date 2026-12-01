@@ -110,14 +110,18 @@ internal fun ComposerActivityLine(
     modifier: Modifier = Modifier,
     nowOverride: Long? = null,
     motionAllowedOverride: Boolean? = null,
+    /** Last live event of the turn; the stale label counts from here, not from the turn's start. */
+    quietSinceEpochMillis: Long? = null,
 ) {
     // Hidden is immediate, including its semantics and parent layout spacing.
     if (state.kind == ActivityLineKind.Hidden) return
     val motionAllowed = motionAllowedOverride ?: rememberActivityLineMotionAllowed()
     val animate = state.animated && motionAllowed
     var clockNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(nowOverride, state.showTimer, turnStartedAtEpochMillis) {
-        if (nowOverride == null && state.showTimer && turnStartedAtEpochMillis != null) {
+    LaunchedEffect(nowOverride, state.showTimer, turnStartedAtEpochMillis, quietSinceEpochMillis) {
+        if (nowOverride == null && state.showTimer &&
+            (turnStartedAtEpochMillis != null || quietSinceEpochMillis != null)
+        ) {
             while (true) {
                 clockNow = System.currentTimeMillis()
                 delay(1_000)
@@ -129,6 +133,8 @@ internal fun ComposerActivityLine(
     val markerColor = when (state.kind) {
         ActivityLineKind.NeedsYou -> colors.tertiary
         ActivityLineKind.ConnectionLost -> colors.error
+        // No event for a while is not a failure; it reads as grey, not as an alarm.
+        ActivityLineKind.Stale -> colors.onSurfaceVariant
         else -> LocalHermesSemanticColors.current.active
     }
     var labelWidth by remember { mutableStateOf(1f) }
@@ -176,8 +182,13 @@ internal fun ComposerActivityLine(
                 Icon(Icons.Outlined.ExpandMore, contentDescription = null,
                     modifier = Modifier.size(16.dp).testTag("Activity disclosure"), tint = colors.onSurfaceVariant)
             }
-            if (state.showTimer && turnStartedAtEpochMillis != null && turnStartedAtEpochMillis > 0 && turnStartedAtEpochMillis <= now) {
-                Text(ActivityLinePolicy.formatElapsed((now - turnStartedAtEpochMillis) / 1_000),
+            val elapsedAnchor = if (state.kind == ActivityLineKind.Stale) {
+                quietSinceEpochMillis ?: turnStartedAtEpochMillis
+            } else {
+                turnStartedAtEpochMillis
+            }
+            if (state.showTimer && elapsedAnchor != null && elapsedAnchor > 0 && elapsedAnchor <= now) {
+                Text(ActivityLinePolicy.formatElapsed((now - elapsedAnchor) / 1_000),
                     modifier = Modifier.widthIn(min = 48.dp).testTag("Activity elapsed"),
                     style = baseLabelStyle.copy(fontFamily = FontFamily.Monospace),
                     textAlign = TextAlign.End, maxLines = 1, color = colors.onSurfaceVariant)

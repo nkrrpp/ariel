@@ -115,6 +115,26 @@ class ActivityLinePolicyTest {
         assertEquals(next, hold.shown)
     }
 
+    @Test fun aQuietTurnSaysSoInsteadOfPulsing() {
+        val running = idle.copy(isSending = true, quietMillis = null)
+        assertEquals(ActivityLineKind.Working, ActivityLinePolicy.decide(running).kind)
+        // Just under the threshold, and right at it.
+        assertEquals(ActivityLineKind.Working, ActivityLinePolicy.decide(running.copy(quietMillis = 7_999)).kind)
+        val stale = ActivityLinePolicy.decide(running.copy(quietMillis = 8_000))
+        assertEquals(ActivityLineKind.Stale, stale.kind)
+        assertEquals("No response", stale.label)
+        assertEquals(false, stale.animated)
+        assertEquals(true, stale.showTimer)
+        // Writing is an event: streaming text or reasoning never goes stale.
+        assertEquals(ActivityLineKind.Working,
+            ActivityLinePolicy.decide(running.copy(quietMillis = 60_000, streamingAnswer = true)).kind)
+        assertEquals(ActivityLineKind.Working,
+            ActivityLinePolicy.decide(running.copy(quietMillis = 60_000, streamingReasoning = true)).kind)
+        // A turn that needs the user still says so, stale or not.
+        assertEquals(ActivityLineKind.NeedsYou,
+            ActivityLinePolicy.decide(running.copy(quietMillis = 60_000, awaitingUser = true)).kind)
+    }
+
     @Test fun kindChangesAndHiddenAdoptImmediately() {
         val shown = ActivityLineHoldState(working("Thinking"), working("Running"), 100)
         for (kind in ActivityLineKind.entries.filter { it != ActivityLineKind.Working }) {

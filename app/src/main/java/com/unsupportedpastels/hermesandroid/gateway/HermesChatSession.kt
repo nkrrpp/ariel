@@ -234,6 +234,20 @@ interface HermesChatSession {
         runtimeSessionId: RuntimeSessionId? = null,
     ): CommandDispatch = throw HermesChatMethodNotFoundException("command.dispatch")
 
+    /**
+     * Runs a typed slash command on the host's command worker.
+     *
+     * `command.dispatch` only answers the commands the client renders (exec/plugin/
+     * alias/send/prefill/skill). Everything else — `/help`, `/status`, `/usage`,
+     * `/resume`, `/undo` on an old host — is answered by `slash.exec`, which the
+     * host refuses to reach through `prompt.submit`.
+     */
+    suspend fun runSlashCommand(
+        command: String,
+        runtimeSessionId: RuntimeSessionId? = null,
+        profile: String? = null,
+    ): String = throw HermesChatMethodNotFoundException("slash.exec")
+
     suspend fun loadModelOptions(runtimeSessionId: RuntimeSessionId): ModelOptions =
         throw HermesChatProtocolException("Model selection is not available")
 

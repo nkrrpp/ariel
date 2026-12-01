@@ -44,7 +44,17 @@ class ComposerRoutingPolicyTest {
         )
         assertEquals(
             ComposerAction.Reject(ComposerRejection.AttachmentsUnavailableWhileSteering),
+            ComposerRoutingPolicy.route("/steer with a file", turnActive = true, hasAttachments = true),
+        )
+        // A pick mid-turn is queued, not thrown away: the client stages the bytes when
+        // the running turn ends because prompt.queue carries text only.
+        assertEquals(
+            ComposerAction.Queue("Use this"),
             ComposerRoutingPolicy.route("Use this", turnActive = true, hasAttachments = true),
+        )
+        assertEquals(
+            ComposerAction.Queue(""),
+            ComposerRoutingPolicy.route("   ", turnActive = true, hasAttachments = true),
         )
     }
 

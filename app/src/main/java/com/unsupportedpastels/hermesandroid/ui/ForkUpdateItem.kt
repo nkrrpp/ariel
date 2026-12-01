@@ -57,8 +57,13 @@ internal fun ForkUpdateItem(modifier: Modifier = Modifier) {
         state = ForkUpdateState.Checking
         scope.launch {
             val current = ForkUpdater.installedVersionCode(context)
-            val update = updater.check(current)
-            state = if (update == null) ForkUpdateState.UpToDate else ForkUpdateState.Available(update)
+            state = try {
+                val update = updater.checkOrThrow(current)
+                if (update == null) ForkUpdateState.UpToDate else ForkUpdateState.Available(update)
+            } catch (error: Exception) {
+                // A blocked or unparsable manifest must not read as "up to date".
+                ForkUpdateState.Failed(error.message ?: "확인 실패")
+            }
         }
     }
 

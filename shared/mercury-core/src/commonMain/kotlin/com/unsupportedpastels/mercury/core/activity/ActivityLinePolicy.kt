@@ -16,10 +16,17 @@ data class ActivityLineInput(
     val streamingReasoning: Boolean,
     val inProgressTodo: String?,
     val activeChildCount: Int,
+    /**
+     * Milliseconds since the last live event of the running turn, or null when
+     * the turn has no clock yet. A quiet turn is still [ActivityLineKind.Working]
+     * until this crosses [ActivityLinePolicy.STALE_QUIET_MILLIS]; then the line
+     * turns grey and says so instead of pretending the host is busy.
+     */
+    val quietMillis: Long? = null,
 )
 
 enum class ActivityLineKind {
-    Hidden, NeedsYou, Stopping, ConnectionLost, Connecting, Reconnecting, Sending, Working, Background,
+    Hidden, NeedsYou, Stopping, ConnectionLost, Connecting, Reconnecting, Sending, Working, Stale, Background,
 }
 
 data class ActivityLineState(
@@ -30,6 +37,13 @@ data class ActivityLineState(
 )
 
 object ActivityLinePolicy {
+    /**
+     * A turn that has produced no live event for this long is labelled rather than
+     * left pulsing: an eight-second gap is normal for one long tool call, but the
+     * user still deserves to see that nothing has arrived yet.
+     */
+    const val STALE_QUIET_MILLIS: Long = 8_000L
+
     fun decide(input: ActivityLineInput): ActivityLineState = with(input) {
         when {
             awaitingUser -> ActivityLineState(ActivityLineKind.NeedsYou, "Needs you", false, false)
@@ -42,7 +56,11 @@ object ActivityLinePolicy {
             connectionPhase == "connecting" -> ActivityLineState(ActivityLineKind.Hidden, "", false, false)
             connectionPhase == "reconnecting" -> ActivityLineState(ActivityLineKind.Reconnecting, "Reconnecting", false, false)
             connectionPhase == "submitting" || pendingSubmission -> ActivityLineState(ActivityLineKind.Sending, "Sending", isSending, false)
-            isSending -> ActivityLineState(ActivityLineKind.Working, workingLabel(input), true, true)
+            isSending -> if (isQuiet) {
+                ActivityLineState(ActivityLineKind.Stale, "No response", false, true)
+            } else {
+                ActivityLineState(ActivityLineKind.Working, workingLabel(input), true, true)
+            }
             activeChildCount > 0 -> ActivityLineState(ActivityLineKind.Background,
                 "$activeChildCount background ${if (activeChildCount == 1) "task" else "tasks"}", true, false)
             else -> ActivityLineState(ActivityLineKind.Hidden, "", false, false)
@@ -50,6 +68,14 @@ object ActivityLinePolicy {
     }
 
     private val generating = Regex("^Generating\\s+(\\S+)\\s+arguments(?:…|\\.\\.\\.)?$", RegexOption.IGNORE_CASE)
+
+    /**
+     * Streaming text or reasoning is itself an event: a turn that is writing can
+     * never be "no response" however long the last tool stamp is ago.
+     */
+    private val ActivityLineInput.isQuiet: Boolean
+        get() = !streamingAnswer && !streamingReasoning &&
+            quietMillis != null && quietMillis >= STALE_QUIET_MILLIS
 
     private fun workingLabel(input: ActivityLineInput): String = with(input) {
         when {

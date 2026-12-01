@@ -16,6 +16,7 @@ import com.unsupportedpastels.hermesandroid.connection.SessionSearchResult
 import com.unsupportedpastels.hermesandroid.gateway.ModelOptions
 import com.unsupportedpastels.hermesandroid.gateway.CurrentModelInfo
 import com.unsupportedpastels.hermesandroid.gateway.ModelCapabilities
+import com.unsupportedpastels.mercury.core.connection.ConnectionTransition
 import kotlinx.coroutines.flow.StateFlow
 
 @JvmInline
@@ -164,6 +165,12 @@ data class HermesGatewaySnapshot(
     val skillsState: SkillsState = SkillsState(),
     val mcpState: McpState = McpState(),
     val gatewayRestartState: GatewayRestartState = GatewayRestartState(),
+    /**
+     * Newest-first link-state changes, so Settings → System can show what the connection
+     * actually did ("3 sign-in required in 10 minutes" names a token problem, eleven
+     * reconnects name a transport one) instead of only its present state.
+     */
+    val connectionTransitions: List<ConnectionTransition> = emptyList(),
     val durableSessions: List<SessionSummary> = emptyList(),
     val recentSessions: RecentSessionsState = RecentSessionsState(),
     val sessionMetadataSource: CacheSource = CacheSource.Live,

@@ -72,6 +72,7 @@ import com.unsupportedpastels.hermesandroid.gateway.UnsupportedBlockingKind
 import com.unsupportedpastels.hermesandroid.relay.RelayUiState
 import com.unsupportedpastels.mercury.core.relay.RelayPairedTarget
 import com.unsupportedpastels.mercury.core.relay.RelayTargetStatus
+import com.unsupportedpastels.mercury.core.slash.SlashCommandPolicy
 import com.unsupportedpastels.hermesandroid.files.ManagedVideoMedia
 import com.unsupportedpastels.hermesandroid.files.HostFileContent
 import com.unsupportedpastels.hermesandroid.files.HostFileListing
@@ -99,6 +100,9 @@ import kotlinx.coroutines.delay
 import java.net.URI
 
 private const val PROJECT_DOCK_MIN_WIDTH_DP = 800
+
+/** Slash commands the app answers itself because they create a local session. */
+private val LOCAL_SESSION_COMMANDS = setOf("new", "reset", "clear")
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -867,6 +871,18 @@ fun HermesApp(
                                 .joinToString("\n")
                         },
                         onSend = send@{ text ->
+                            // `/new` (`/reset`, `/clear`) starts a fresh session. The host has no
+                            // `command.dispatch` entry for them — they are client-side — so sending
+                            // the line would come back as 4018. Answer it here instead.
+                            val localName = SlashCommandPolicy.parseInvocation(text)?.name
+                            if (localName != null && localName in LOCAL_SESSION_COMMANDS) {
+                                if (drafts[draftKey] == text) drafts[draftKey] = ""
+                                hostReferences.remove(referenceKey)
+                                onSlashCompletionRequested(session.id, "")
+                                val created = onCreateSession()
+                                if (created != null) navigateToSession(created)
+                                return@send
+                            }
                             if (session.id in pendingComposerSubmissions ||
                                 pendingComposerSubmissions.size >= ComposerSubmissionOwner.MAX_PENDING
                             ) return@send

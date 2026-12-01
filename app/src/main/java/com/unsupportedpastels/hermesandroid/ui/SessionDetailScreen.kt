@@ -16,6 +16,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.rememberScrollState
@@ -91,6 +93,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
@@ -267,6 +270,8 @@ internal fun SessionDetailScreen(
     // composer chips until the next submission carries them as `> block` + question.
     var blockAnnotations by remember(session.id) { mutableStateOf(emptyList<BlockAnnotation>()) }
     var annotationTarget by remember(session.id) { mutableStateOf<AnnotatedBlock?>(null) }
+    /** The block a left swipe quoted; its text rides the next submission as `> …` lines. */
+    var quotedBlock by remember(session.id) { mutableStateOf<AnnotatedBlock?>(null) }
     // Keep the exact draft (including whitespace) until the controller acknowledges
     // this submission. Optimistic transcript rows are not acceptance evidence.
     var pendingSend by remember(session.id, voiceInputScopeKey) { mutableStateOf<PendingComposerSend?>(null) }
@@ -326,6 +331,18 @@ internal fun SessionDetailScreen(
     // isSending is authoritative (live send or resume `running`). `restored` only
     // labels recovered evidence as saved; it must never hide a live turn after a
     // reopen or foreground reconnect, whose history refresh always sets it.
+    // The stale label counts from the last live event; a turn with no event yet
+    // counts from its own start, so "No response" never appears at second zero.
+    // A recovered history stamp can come from the host's clock, so anything in the
+    // future of this device's clock is ignored instead of inventing a stale turn.
+    val quietSince = if (chat.isSending) {
+        listOfNotNull(chat.progress.lastObservedAtEpochMillis, chat.progress.turnStartedAtEpochMillis)
+            .filter { it in 1..activityNow }
+            .maxOrNull()
+    } else {
+        null
+    }
+    val quietMillis = quietSince?.let { (activityNow - it).coerceAtLeast(0) }
     val line = rememberHeldActivityLine(ActivityLinePolicy.decide(ActivityLineInput(
         isSending = chat.isSending,
         isStopping = stopping,
@@ -344,6 +361,7 @@ internal fun SessionDetailScreen(
         // `restored`, which must not hide children the host still reports running.
         activeChildCount = if (connectionLost || connectionBusy) 0
             else chat.backgroundTasks.presentation(visibleBackground, activityNow).activeCount,
+        quietMillis = quietMillis,
     )))
 
     val timelineLastIndex = (
@@ -637,6 +655,9 @@ internal fun SessionDetailScreen(
                                             onBlockTap = { blockIndex, quote ->
                                                 annotationTarget = AnnotatedBlock(messageKey, blockIndex, quote)
                                             },
+                                            onBlockQuote = { blockIndex, quote ->
+                                                quotedBlock = AnnotatedBlock(messageKey, blockIndex, quote)
+                                            },
                                         )
                                     }
                                 }
@@ -792,7 +813,9 @@ internal fun SessionDetailScreen(
             // issue the server's /steer command through the normal send path.
             val composerEnabled = true
             val submissionEnabled = canSend && !chat.isLoading && !connectionBusy && pendingSend == null
-            val attachmentsEnabled = submissionEnabled && !chat.isSending
+            // Attaching while a turn runs is allowed: the pick is queued and the bytes
+            // are staged when the turn ends (prompt.queue itself is text only).
+            val attachmentsEnabled = submissionEnabled
             // Ordinary active-turn text queues; explicit /steer remains guidance.
             // Empty input or attachments retain the existing Stop affordance.
             // Ordinary text during a running turn is a queue, and the web UI allows exactly this
@@ -932,7 +955,48 @@ internal fun SessionDetailScreen(
                 color = MaterialTheme.colorScheme.surfaceContainer,
             ) {
                 Column {
-                ComposerActivityLine(line, chat.progress.turnStartedAtEpochMillis, { showActivity = true })
+                ComposerActivityLine(
+                    line,
+                    chat.progress.turnStartedAtEpochMillis,
+                    { showActivity = true },
+                    quietSinceEpochMillis = quietSince,
+                )
+                // A left swipe on a block quotes it into the composer; the row is the
+                // whole quotation UI — no annotation dialog, no tag list.
+                quotedBlock?.let { quoted ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                            .clickable {
+                                val target = transcriptEntries.indexOfFirst { entry ->
+                                    foldedEntryKey(entry, chat) == quoted.messageId
+                                }
+                                if (target >= 0) {
+                                    transcriptScope.launch { transcriptListState.animateScrollToItem(target) }
+                                }
+                            }
+                            .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            quoted.quote.lines().firstOrNull()?.trim().orEmpty().ifBlank { "Quoted block" },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).testTag("Composer quote"),
+                        )
+                        IconButton(
+                            onClick = { quotedBlock = null },
+                            modifier = Modifier.size(32.dp).semantics { contentDescription = "Remove quote" },
+                        ) {
+                            Text("✕", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
                 Row(
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1133,15 +1197,23 @@ internal fun SessionDetailScreen(
                                         is ComposerAction.Submit -> action.text
                                         is ComposerAction.Queue -> action.text
                                     }
+                                    // A quoted block rides ahead of the typed text as `> …`
+                                    // lines; the host receives plain prompt text either way.
+                                    val handwritten = quotedBlock
+                                        ?.let { BlockAnnotationPolicy.quoteLines(it.quote) }
+                                        ?.takeIf(String::isNotBlank)
+                                        ?.let { "$it\n\n$message" }
+                                        ?: message
                                     // Match the host's reference-prefixed prompt, but
                                     // only clear the unchanged local text draft.
-                                    val submittedText = (hostReferences + message.takeIf(String::isNotBlank))
+                                    val submittedText = (hostReferences + handwritten.takeIf(String::isNotBlank))
                                         .filterNotNull().joinToString("\n").trim()
                                     pendingSend = PendingComposerSend(
                                         draft, submittedText, chat.acceptedSubmissionCount,
                                         chat.rejectedSubmissionCount,
                                     )
-                                    onSend(message)
+                                    onSend(handwritten)
+                                    quotedBlock = null
                                     blockAnnotations = emptyList()
                                     followBottom = true
                                     transcriptScope.launch {
@@ -1157,7 +1229,8 @@ internal fun SessionDetailScreen(
                             !chat.isQueueSubmitting &&
                             !stopping &&
                             canSubmitDuringActiveTurn &&
-                            (draft.isNotBlank() || attachments.isNotEmpty() || blockAnnotations.isNotEmpty()),
+                            (draft.isNotBlank() || attachments.isNotEmpty() || blockAnnotations.isNotEmpty() ||
+                                quotedBlock != null),
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,

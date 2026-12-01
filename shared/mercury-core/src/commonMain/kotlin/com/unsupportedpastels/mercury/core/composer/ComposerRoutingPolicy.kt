@@ -39,8 +39,11 @@ object ComposerRoutingPolicy {
             return ComposerAction.Steer(payload)
         }
         if (turnActive) {
-            if (hasAttachments) return ComposerAction.Reject(ComposerRejection.AttachmentsUnavailableWhileSteering)
-            if (trimmed.isEmpty()) return ComposerAction.Reject(ComposerRejection.BlankPrompt)
+            if (trimmed.isEmpty() && !hasAttachments) return ComposerAction.Reject(ComposerRejection.BlankPrompt)
+            // Attachments cannot ride `prompt.queue` (it is text only), but refusing them
+            // mid-turn would make the composer lose the file the user just picked. The
+            // entry is still a queue; the client holds the bytes and stages them when the
+            // turn ends.
             return ComposerAction.Queue(trimmed)
         }
         if (trimmed.isEmpty() && !hasAttachments) return ComposerAction.Reject(ComposerRejection.BlankPrompt)

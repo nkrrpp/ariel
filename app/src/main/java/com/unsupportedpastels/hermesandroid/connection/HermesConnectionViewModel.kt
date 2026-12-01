@@ -23,6 +23,8 @@ import com.unsupportedpastels.hermesandroid.app.reconcileProjectSession
 import com.unsupportedpastels.hermesandroid.app.isNoProjectBucket
 import com.unsupportedpastels.hermesandroid.app.validProjectWorkspacePath
 import com.unsupportedpastels.mercury.core.attachment.AttachmentAddResult
+import com.unsupportedpastels.mercury.core.connection.ConnectionTransition
+import com.unsupportedpastels.mercury.core.connection.ConnectionTransitionLog
 import com.unsupportedpastels.mercury.core.notifications.NotificationTextPolicy
 import com.unsupportedpastels.mercury.core.relay.RelayAdmissionEnvelope
 import com.unsupportedpastels.mercury.core.relay.RelayPairedTarget
@@ -106,6 +108,7 @@ import com.unsupportedpastels.hermesandroid.gateway.SessionUsage
 import com.unsupportedpastels.hermesandroid.gateway.SlashCompletionResult
 import com.unsupportedpastels.mercury.core.slash.SlashCommandPolicy
 import com.unsupportedpastels.mercury.core.slash.SlashInvocation
+import com.unsupportedpastels.hermesandroid.gateway.CommandDispatch
 import com.unsupportedpastels.hermesandroid.gateway.CommandDispatchType
 import com.unsupportedpastels.hermesandroid.gateway.UnsupportedBlockingKind
 import com.unsupportedpastels.hermesandroid.gateway.canonicalReasoningEffort
@@ -149,6 +152,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -165,6 +170,13 @@ import kotlinx.serialization.json.put
 
 /** How often a chat re-asks the gateway registry about unresolved delegated children. */
 private const val BACKGROUND_REGISTRY_POLL_MILLIS = 30_000L
+
+/**
+ * `command.dispatch` error code for "this is not a command I dispatch": the host
+ * reserves it for worker commands (`/help`, `/status`, `/usage`, …) that the client
+ * must run over `slash.exec` instead of sending to the model as prose.
+ */
+private const val COMMAND_DISPATCH_REFUSED = 4018L
 
 class HermesConnectionViewModel(
     settingsStates: Flow<ServerSettingsState>,
@@ -205,6 +217,18 @@ class HermesConnectionViewModel(
     private val videoDownloadLocks = ConcurrentHashMap<String, Mutex>()
 
     private val mutableSnapshots = MutableStateFlow(HermesGatewaySnapshot())
+    /** Bounded, newest-first history of link-state changes (Settings → System). */
+    private val connectionTransitionLog = ConnectionTransitionLog()
+    /**
+     * Queued submissions whose attachment bytes have to wait for a free turn:
+     * `prompt.queue` takes text only, so the client stages them itself.
+     */
+    private val deferredSends = mutableMapOf<DurableSessionId, ArrayDeque<DeferredComposerSend>>()
+
+    private class DeferredComposerSend(
+        val text: String,
+        val attachments: List<ComposerAttachment>,
+    )
     val snapshots: StateFlow<HermesGatewaySnapshot> = mutableSnapshots.asStateFlow()
 
     private val mutableSavedSessionFilters = MutableStateFlow<List<SavedSessionFilter>>(emptyList())
@@ -437,8 +461,66 @@ class HermesConnectionViewModel(
     }
 
     init {
+        // One place records link-state changes: Settings → System reads them back so a
+        // reconnect or sign-in loop has a history instead of only a present state.
+        viewModelScope.launch {
+            var previous: String? = null
+            mutableSnapshots
+                .map { snapshot ->
+                    Triple(
+                        snapshot.connectionState,
+                        snapshot.authenticationState,
+                        snapshot.connectionError ?: snapshot.signInRequiredReason,
+                    )
+                }
+                .distinctUntilChanged()
+                .collect { (connection, authentication, reason) ->
+                    val text = when (authentication) {
+                        AuthenticationState.Authenticated, AuthenticationState.NotRequired ->
+                            connection.name.lowercase()
+                        else -> "${connection.name.lowercase()}/${authentication.name.lowercase().replace('_', ' ')}"
+                    }
+                    val from = previous
+                    previous = text
+                    // The first emission is the app's starting state, not a transition.
+                    if (from == null || from == text) return@collect
+                    val recorded = connectionTransitionLog.record(
+                        ConnectionTransition(
+                            atMillis = System.currentTimeMillis(),
+                            from = from,
+                            to = text,
+                            // A reason only explains a drop; "connected" carrying an old
+                            // error string would read as if the error persisted.
+                            reason = reason?.takeIf {
+                                connection != ConnectionState.Connected ||
+                                    authentication == AuthenticationState.SignInRequired
+                            },
+                        ),
+                    )
+                    if (recorded) {
+                        mutableSnapshots.value = mutableSnapshots.value.copy(
+                            connectionTransitions = connectionTransitionLog.entries(),
+                        )
+                    }
+                }
+        }
         viewModelScope.launch {
             snapshots.collect { voiceSettingsOwner.onScopeChanged() }
+        }
+        // A file queued mid-turn waits here until the turn ends, then goes out as a
+        // normal submission with its bytes staged.
+        viewModelScope.launch {
+            mutableSnapshots.collect { snapshot ->
+                if (deferredSends.isEmpty()) return@collect
+                for (sessionId in deferredSends.keys.toList()) {
+                    val chat = snapshot.chatSessions[sessionId] ?: continue
+                    if (chat.isSending || chat.isQueueSubmitting) continue
+                    if (chat.connectionPhase == ChatConnectionPhase.Connecting ||
+                        chat.connectionPhase == ChatConnectionPhase.Submitting
+                    ) continue
+                    flushDeferredSend(sessionId)
+                }
+            }
         }
         viewModelScope.launch {
             var hasAppliedReadySettings = false
@@ -3330,21 +3412,11 @@ class HermesConnectionViewModel(
             val accessToken = accessTokenForRequest(origin, generation)
                 ?: throw HermesConnectionException("Sign in is required to run commands")
             withProjectMetadataSession(origin, generation, accessToken) { session ->
-                var current = session.dispatchCommand(
-                    name = invocation.name,
-                    arg = invocation.arg,
-                    profile = profile,
-                    runtimeSessionId = runtimeSessionId,
-                )
+                var current = dispatchOrRunSlash(session, invocation.name, invocation.arg, profile, runtimeSessionId)
                 var hops = 0
                 while (current.type == CommandDispatchType.Alias && hops < 3) {
                     val next = current.target?.let(SlashCommandPolicy::parseInvocation) ?: break
-                    current = session.dispatchCommand(
-                        name = next.name,
-                        arg = next.arg,
-                        profile = profile,
-                        runtimeSessionId = runtimeSessionId,
-                    )
+                    current = dispatchOrRunSlash(session, next.name, next.arg, profile, runtimeSessionId)
                     hops += 1
                 }
                 current
@@ -3380,6 +3452,38 @@ class HermesConnectionViewModel(
                 it.copy(notice = directive.output?.trim()?.takeIf(String::isNotBlank) ?: directive.notice ?: "Done")
             }
         }
+    }
+
+    /**
+     * `command.dispatch` answers only the commands the app renders. The host refuses
+     * the rest with 4018 because those are worker commands that must never reach the
+     * model as prose; run exactly those over `slash.exec` so the worker's output
+     * lands in the transcript notice instead of a bare "failed (4018)".
+     */
+    private suspend fun dispatchOrRunSlash(
+        session: HermesChatSession,
+        name: String,
+        arg: String,
+        profile: String?,
+        runtimeSessionId: RuntimeSessionId?,
+    ): CommandDispatch = try {
+        session.dispatchCommand(
+            name = name,
+            arg = arg,
+            profile = profile,
+            runtimeSessionId = runtimeSessionId,
+        )
+    } catch (error: HermesChatProtocolException) {
+        if (error.rpcCode != COMMAND_DISPATCH_REFUSED) throw error
+        val command = if (arg.isBlank()) "/$name" else "/$name $arg"
+        CommandDispatch(
+            type = CommandDispatchType.Exec,
+            output = session.runSlashCommand(
+                command = command,
+                runtimeSessionId = runtimeSessionId,
+                profile = profile,
+            ),
+        )
     }
 
     /** Adds an explicit unscoped local "New chat" draft to Home. */
@@ -4516,7 +4620,13 @@ class HermesConnectionViewModel(
             viewModelScope.launch { }
         } else if (mutableSnapshots.value.chatSessions[durableSessionId]?.isSending == true) {
             if (busySendMode.value == com.unsupportedpastels.hermesandroid.ui.BusySendMode.Queue) {
-                queueMessage(durableSessionId, text)
+                if (mutableAttachments.value[durableSessionId].orEmpty().isEmpty()) {
+                    queueMessage(durableSessionId, text)
+                } else {
+                    // prompt.queue is text only: hold the bytes and stage them when the
+                    // running turn ends instead of refusing the pick.
+                    queueMessageWithAttachments(durableSessionId, text)
+                }
             } else {
                 sendMessage(durableSessionId, text)
             }
@@ -4531,6 +4641,47 @@ class HermesConnectionViewModel(
         updateChat(durableSessionId) {
             it.copy(isQueueSubmitting = false, queueAcknowledgementUncertain = false, error = null)
         }
+    }
+
+    /**
+     * Queues a submission whose attachments cannot ride `prompt.queue` (text only).
+     * The bytes stay here and are staged into a real `prompt.submit` when the running
+     * turn ends, so a file picked mid-turn is never silently dropped.
+     */
+    fun queueMessageWithAttachments(durableSessionId: DurableSessionId, rawText: String): Job {
+        val text = rawText.trim()
+        val attachments = mutableAttachments.value[durableSessionId].orEmpty()
+        if (attachments.isEmpty()) return queueMessage(durableSessionId, text)
+        if (beginSteerSession(durableSessionId) == null) {
+            rejectSubmission(durableSessionId, text, "Not connected to an active turn")
+            return viewModelScope.launch { }
+        }
+        deferredSends.getOrPut(durableSessionId) { ArrayDeque() }
+            .addLast(DeferredComposerSend(text, attachments))
+        mutableAttachments.value = mutableAttachments.value - durableSessionId
+        updateChat(durableSessionId) {
+            it.copy(
+                acceptedSubmissionCount = it.acceptedSubmissionCount + 1,
+                acceptedSubmissionText = text,
+                queuedSubmissionText = text,
+                queuedSubmissionAtMillis = System.currentTimeMillis(),
+                notice = "Queued — attached when the turn ends",
+                error = null,
+            )
+        }
+        return viewModelScope.launch { }
+    }
+
+    /** Stages the next client-held queued submission once the session is idle again. */
+    private fun flushDeferredSend(durableSessionId: DurableSessionId) {
+        val queue = deferredSends[durableSessionId] ?: return
+        val next = queue.removeFirstOrNull() ?: run {
+            deferredSends.remove(durableSessionId)
+            return
+        }
+        if (queue.isEmpty()) deferredSends.remove(durableSessionId)
+        mutableAttachments.value = mutableAttachments.value + (durableSessionId to next.attachments)
+        sendMessage(durableSessionId, next.text)
     }
 
     fun queueMessage(durableSessionId: DurableSessionId, rawText: String): Job {
