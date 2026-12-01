@@ -217,14 +217,18 @@ class RelayConnectionViewModelTest {
         viewModel.openSession(id).join()
         val controller = sessions.last()
         val barrier = kotlinx.coroutines.CompletableDeferred<Unit>()
-        // Attachment staging is the remaining step that legitimately happens before the bubble.
+        // The optimistic bubble is up before staging now; only the upload is still in flight.
         controller.attachBarrier = barrier
         viewModel.addAttachments(id, listOf(com.unsupportedpastels.hermesandroid.app.ComposerAttachment(
             "a1", "content://provider/report", "report.txt", "text/plain", 5,
         )))
         val first = viewModel.sendMessage(id, "first")
         runCurrent()
-        assertEquals(false, viewModel.snapshots.value.chatSessions.getValue(id).isSending)
+        assertEquals(true, viewModel.snapshots.value.chatSessions.getValue(id).isSending)
+        assertEquals(
+            "first",
+            viewModel.snapshots.value.chatSessions.getValue(id).messages.first { it.role == com.unsupportedpastels.hermesandroid.gateway.ChatMessageRole.User }.text,
+        )
         assertEquals(
             com.unsupportedpastels.hermesandroid.gateway.ChatConnectionPhase.Submitting,
             viewModel.snapshots.value.chatSessions.getValue(id).connectionPhase,
