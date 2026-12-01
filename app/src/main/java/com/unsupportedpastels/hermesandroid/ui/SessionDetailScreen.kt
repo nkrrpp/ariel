@@ -270,8 +270,11 @@ internal fun SessionDetailScreen(
     // composer chips until the next submission carries them as `> block` + question.
     var blockAnnotations by remember(session.id) { mutableStateOf(emptyList<BlockAnnotation>()) }
     var annotationTarget by remember(session.id) { mutableStateOf<AnnotatedBlock?>(null) }
-    /** The block a left swipe quoted; its text rides the next submission as `> …` lines. */
-    var quotedBlock by remember(session.id) { mutableStateOf<AnnotatedBlock?>(null) }
+    /**
+     * Blocks swiped into this draft, in swipe order. Quoting works like attaching: many
+     * blocks ride one submission, each removable on its own.
+     */
+    var quotedBlocks by remember(session.id) { mutableStateOf(emptyList<AnnotatedBlock>()) }
     // Keep the exact draft (including whitespace) until the controller acknowledges
     // this submission. Optimistic transcript rows are not acceptance evidence.
     var pendingSend by remember(session.id, voiceInputScopeKey) { mutableStateOf<PendingComposerSend?>(null) }
@@ -656,7 +659,12 @@ internal fun SessionDetailScreen(
                                                 annotationTarget = AnnotatedBlock(messageKey, blockIndex, quote)
                                             },
                                             onBlockQuote = { blockIndex, quote ->
-                                                quotedBlock = AnnotatedBlock(messageKey, blockIndex, quote)
+                                                val block = AnnotatedBlock(messageKey, blockIndex, quote)
+                                                // Like attaching: swiping the same block twice keeps
+                                                // one row instead of duplicating the quotation.
+                                                if (quotedBlocks.none { it.key == block.key }) {
+                                                    quotedBlocks = quotedBlocks + block
+                                                }
                                             },
                                         )
                                     }
@@ -961,13 +969,13 @@ internal fun SessionDetailScreen(
                     { showActivity = true },
                     quietSinceEpochMillis = quietSince,
                 )
-                // A left swipe on a block quotes it into the composer; the row is the
-                // whole quotation UI — no annotation dialog, no tag list.
-                quotedBlock?.let { quoted ->
+                // Left swipes on blocks collect here; many quotes ride one submission and
+                // each row removes only its own block.
+                quotedBlocks.forEach { quoted ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .padding(start = 10.dp, end = 10.dp, top = 4.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                             .clickable {
@@ -990,8 +998,10 @@ internal fun SessionDetailScreen(
                             modifier = Modifier.weight(1f).testTag("Composer quote"),
                         )
                         IconButton(
-                            onClick = { quotedBlock = null },
-                            modifier = Modifier.size(32.dp).semantics { contentDescription = "Remove quote" },
+                            onClick = { quotedBlocks = quotedBlocks.filterNot { it.key == quoted.key } },
+                            modifier = Modifier.size(32.dp).semantics {
+                                contentDescription = "Remove quote"
+                            },
                         ) {
                             Text("✕", style = MaterialTheme.typography.labelMedium)
                         }
@@ -1197,13 +1207,19 @@ internal fun SessionDetailScreen(
                                         is ComposerAction.Submit -> action.text
                                         is ComposerAction.Queue -> action.text
                                     }
-                                    // A quoted block rides ahead of the typed text as `> …`
-                                    // lines; the host receives plain prompt text either way.
-                                    val handwritten = quotedBlock
-                                        ?.let { BlockAnnotationPolicy.quoteLines(it.quote) }
-                                        ?.takeIf(String::isNotBlank)
-                                        ?.let { "$it\n\n$message" }
-                                        ?: message
+                                    // Every quoted block rides ahead of the typed text as `> …`
+                                    // lines, one block after another; the host receives plain
+                                    // prompt text either way.
+                                    val quotedText = quotedBlocks
+                                        .joinToString("\n\n") { BlockAnnotationPolicy.quoteLines(it.quote) }
+                                        .trim()
+                                    val handwritten = if (quotedText.isEmpty()) {
+                                        message
+                                    } else if (message.isBlank()) {
+                                        quotedText
+                                    } else {
+                                        "$quotedText\n\n$message"
+                                    }
                                     // Match the host's reference-prefixed prompt, but
                                     // only clear the unchanged local text draft.
                                     val submittedText = (hostReferences + handwritten.takeIf(String::isNotBlank))
@@ -1213,7 +1229,7 @@ internal fun SessionDetailScreen(
                                         chat.rejectedSubmissionCount,
                                     )
                                     onSend(handwritten)
-                                    quotedBlock = null
+                                    quotedBlocks = emptyList()
                                     blockAnnotations = emptyList()
                                     followBottom = true
                                     transcriptScope.launch {
@@ -1230,7 +1246,7 @@ internal fun SessionDetailScreen(
                             !stopping &&
                             canSubmitDuringActiveTurn &&
                             (draft.isNotBlank() || attachments.isNotEmpty() || blockAnnotations.isNotEmpty() ||
-                                quotedBlock != null),
+                                quotedBlocks.isNotEmpty()),
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
