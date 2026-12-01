@@ -92,7 +92,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Silent working-presence poll cadence for the Home session list. */
-internal const val WORKING_PRESENCE_POLL_MILLIS = 3_000L
+// 15 s, not 3 s: this drives the "working" badge on the session list and every tick is a real
+// `session.active_list` round trip (often a fresh ticket + socket). On a phone link to a public
+// origin that is twenty requests a minute just to draw a dot, competing with the chat the user is
+// actually waiting on.
+internal const val WORKING_PRESENCE_POLL_MILLIS = 15_000L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
