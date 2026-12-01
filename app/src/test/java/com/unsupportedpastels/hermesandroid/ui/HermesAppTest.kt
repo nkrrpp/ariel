@@ -902,7 +902,7 @@ class HermesAppTest {
         composeRule.onNodeWithContentDescription("New task").assertIsDisplayed().performClick()
         assertEquals(1, taskStarts)
         composeRule.onNodeWithContentDescription("Settings").performClick()
-        composeRule.onNodeWithContentDescription("Open Connection & profile settings").performClick()
+        composeRule.onNodeWithContentDescription("Open Connection settings").performClick()
         composeRule.onNodeWithContentDescription("Operational overview").assertIsDisplayed()
     }
 
@@ -2948,17 +2948,17 @@ class HermesAppTest {
         composeRule.onNodeWithContentDescription("Settings").performClick()
         // Hub shows a concise list of sections, not the full form.
         composeRule.onNodeWithContentDescription("Open Servers settings").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Open Default model settings").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Open Offline & privacy settings").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Open Model settings").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Open Offline settings").assertIsDisplayed()
 
-        composeRule.onNodeWithContentDescription("Open Default model settings").performClick()
+        composeRule.onNodeWithContentDescription("Open Model settings").performClick()
         composeRule.onNodeWithText("Default model for new chats").assertIsDisplayed()
         // Servers form is not on the model section.
         composeRule.onNodeWithContentDescription("Server origin input").assertDoesNotExist()
     }
 
     @Test
-    fun unauthenticatedSettingsHubOnlyOffersServers() {
+    fun unauthenticatedSettingsHubOffersServersAndSystemOnly() {
         composeRule.setContent {
             HermesAndroidTheme {
                 HermesApp(snapshot = HermesGatewaySnapshot(connectionState = ConnectionState.Connected))
@@ -2967,7 +2967,9 @@ class HermesAppTest {
 
         composeRule.onNodeWithContentDescription("Settings").performClick()
         composeRule.onNodeWithContentDescription("Open Servers settings").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Open Default model settings").assertDoesNotExist()
+        // System stays available while signed out: it is where the sign-in diagnostics live.
+        composeRule.onNodeWithContentDescription("Open System settings").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Open Model settings").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Open Account settings").assertDoesNotExist()
     }
 
@@ -3009,7 +3011,7 @@ class HermesAppTest {
         }
 
         composeRule.onNodeWithContentDescription("Settings").performClick()
-        composeRule.onNodeWithContentDescription("Open Default model settings").performClick()
+        composeRule.onNodeWithContentDescription("Open Model settings").performClick()
         // Current-model card, not a wall of chips.
         composeRule.onNodeWithContentDescription("Change default model").performClick()
 
@@ -3072,7 +3074,7 @@ class HermesAppTest {
         }
 
         composeRule.onNodeWithContentDescription("Settings").performClick()
-        composeRule.onNodeWithContentDescription("Open Default model settings").performClick()
+        composeRule.onNodeWithContentDescription("Open Model settings").performClick()
         composeRule.onNodeWithContentDescription("Change default model").performClick()
 
         // The fast-only 70B model has no reasoning expander.
