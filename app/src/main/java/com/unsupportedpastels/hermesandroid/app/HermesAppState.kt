@@ -24,6 +24,9 @@ data class SessionSummary(
     val profile: String? = null,
     val pinned: Boolean = false,
     val archived: Boolean = false,
+    /** /api/sessions/{id} write fence: the row's revision and runtime generation. */
+    val runtimeRevision: Long? = null,
+    val runtimeGeneration: Long? = null,
 )
 
 data class HermesAppState(

@@ -133,6 +133,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
@@ -184,6 +185,9 @@ class HermesConnectionViewModel(
     private val sessionFilterRepository: SessionFilterRepository? = null,
     private val speechStreamConnector: SpeechStreamConnector? = null,
     private val videoCache: ManagedVideoCache? = null,
+    /** Composer send semantics; null keeps the fork's legacy "always queue" behaviour. */
+    private val composerSendPreferences:
+        com.unsupportedpastels.hermesandroid.ui.ComposerSendPreferencesRepository? = null,
 ) : ViewModel() {
     // Serializes downloads targeting the same origin/path cache entry, so two
     // concurrent players of the same path never race on the shared `.part` file.
@@ -204,6 +208,28 @@ class HermesConnectionViewModel(
 
     val transcriptCachingEnabled: StateFlow<Boolean> = cacheRepository?.transcriptCachingEnabled
         ?: MutableStateFlow(false)
+
+    /**
+     * What a composer send does mid-turn. Without a preference store (tests, legacy factories) the
+     * fork's queue-only behaviour stands; production follows the stored choice, defaulting to the
+     * server's own busy-input policy like the dashboard does.
+     */
+    private val mutableBusySendMode = MutableStateFlow(com.unsupportedpastels.hermesandroid.ui.BusySendMode.Queue)
+    val busySendMode: StateFlow<com.unsupportedpastels.hermesandroid.ui.BusySendMode> =
+        composerSendPreferences?.busySendMode
+            ?.stateIn(
+                viewModelScope,
+                kotlinx.coroutines.flow.SharingStarted.Eagerly,
+                com.unsupportedpastels.hermesandroid.ui.BusySendMode.FollowServer,
+            )
+            ?: mutableBusySendMode.asStateFlow()
+
+    fun setBusySendMode(mode: com.unsupportedpastels.hermesandroid.ui.BusySendMode) {
+        mutableBusySendMode.value = mode
+        composerSendPreferences?.let { prefs ->
+            viewModelScope.launch { prefs.saveBusySendMode(mode) }
+        }
+    }
 
     private val connectionCoordinator = ConnectionCoordinator()
     private val sessionControllerRegistry = PerSessionControllerRegistry()
@@ -2506,22 +2532,57 @@ class HermesConnectionViewModel(
         }
         val origin = checkNotNull(activeOrigin) { "No Hermes server configured" }
         val expectedGeneration = generation
+        val profile = mutableSnapshots.value.selectedProfile
         val token = checkNotNull(accessTokenForRequest(origin, expectedGeneration)) { "Sign in required" }
         // Delete by the server's own id. The local durable id is a draft identity until the host
         // stores the session, and deleting that name left the row on the server — the session
         // reappeared on the next list refresh, which looked like the delete had been undone.
-        client.deleteSession(
-            origin,
-            token,
-            serverDurableId(sessionId),
-            mutableSnapshots.value.selectedProfile,
-        )
+        writeSessionWithFence(sessionId, origin, expectedGeneration, token, profile) { requestId, revision, fenceGeneration ->
+            client.deleteSession(
+                origin,
+                token,
+                serverDurableId(sessionId),
+                profile,
+                requestId,
+                revision,
+                fenceGeneration,
+            )
+        }
         cacheRepository?.deleteSession(
             CacheScope(origin, mutableSnapshots.value.selectedProfile),
             sessionId,
         )
         detachFailedRuntime(sessionId)
         mutableSnapshots.value = mutableSnapshots.value.removeSession(sessionId)
+    }
+
+    /**
+     * Runs a `/api/sessions/{id}` write with the fence the owner demands (`request_id` +
+     * `expected_revision` + `expected_generation`) and refreshes once when that fence went stale.
+     * An unfenced write is refused with 409 and the client restores the row it had optimistically
+     * removed — which read as "the delete undid itself" (and kept renames/archives inert).
+     */
+    private suspend fun writeSessionWithFence(
+        sessionId: DurableSessionId,
+        origin: ServerOrigin,
+        expectedGeneration: Long,
+        accessToken: String,
+        profile: String,
+        write: suspend (requestId: String, expectedRevision: Long?, expectedGeneration: Long?) -> Unit,
+    ) {
+        var summary = mutableSnapshots.value.durableSessions.firstOrNull { it.id == sessionId }
+        repeat(2) { attempt ->
+            try {
+                write(java.util.UUID.randomUUID().toString(), summary?.runtimeRevision, summary?.runtimeGeneration)
+                return
+            } catch (error: HermesConnectionException) {
+                if (attempt > 0 || !error.message.orEmpty().contains("HTTP 409")) throw error
+                // The server's revision moved past ours (another client wrote, or a turn ran):
+                // re-read the list and fence again with the row's current identity.
+                reconcileAfterBulkDelete(origin, expectedGeneration, accessToken, profile)
+                summary = mutableSnapshots.value.durableSessions.firstOrNull { it.id == sessionId }
+            }
+        }
     }
 
     suspend fun bulkDeleteSessions(sessionIds: Collection<DurableSessionId>): BulkDeleteResult {
@@ -2610,16 +2671,22 @@ class HermesConnectionViewModel(
     ) {
         val origin = checkNotNull(activeOrigin) { "No Hermes server configured" }
         val expectedGeneration = generation
+        val profile = mutableSnapshots.value.selectedProfile
         val token = checkNotNull(accessTokenForRequest(origin, expectedGeneration)) { "Sign in required" }
-        client.updateSession(
-            origin,
-            token,
-            sessionId,
-            mutableSnapshots.value.selectedProfile,
-            title,
-            archived,
-            pinned,
-        )
+        writeSessionWithFence(sessionId, origin, expectedGeneration, token, profile) { requestId, revision, fenceGeneration ->
+            client.updateSession(
+                origin,
+                token,
+                sessionId,
+                profile,
+                title,
+                archived,
+                pinned,
+                requestId,
+                revision,
+                fenceGeneration,
+            )
+        }
         mutableSnapshots.value = mutableSnapshots.value.mapSession(sessionId) { current ->
             current.copy(
                 title = title ?: current.title,
@@ -4170,13 +4237,22 @@ class HermesConnectionViewModel(
         }
     }
 
-    /** UI sends preserve the active turn; explicit programmatic replacement/voice uses sendMessage. */
+    /**
+     * UI sends preserve the active turn; explicit programmatic replacement/voice uses sendMessage.
+     * Mid-turn the stored [busySendMode] decides: [BusySendMode.Queue] waits for the turn to end,
+     * [BusySendMode.FollowServer] submits without `queued` so the owner applies its own
+     * `display.busy_input_mode` (what the dashboard does).
+     */
     fun sendComposerMessage(durableSessionId: DurableSessionId, text: String): Job =
         if (mutableSnapshots.value.chatSessions[durableSessionId]?.isQueueSubmitting == true ||
             queuedSubmissions.any { it.durableSessionId == durableSessionId && isCurrentControllerOperation(it) }) {
             viewModelScope.launch { }
         } else if (mutableSnapshots.value.chatSessions[durableSessionId]?.isSending == true) {
-            queueMessage(durableSessionId, text)
+            if (busySendMode.value == com.unsupportedpastels.hermesandroid.ui.BusySendMode.Queue) {
+                queueMessage(durableSessionId, text)
+            } else {
+                sendMessage(durableSessionId, text)
+            }
         } else {
             sendMessage(durableSessionId, text)
         }
@@ -7476,6 +7552,8 @@ class HermesConnectionViewModel(
                     socketFactory = KtorSpeechWebSocketFactory(httpClient),
                 ),
                 videoCache = ManagedVideoCache(File(context.cacheDir, "managed-video")),
+                composerSendPreferences =
+                    com.unsupportedpastels.hermesandroid.ui.DataStoreComposerSendPreferencesRepository(context),
             ) as T
         }
     }

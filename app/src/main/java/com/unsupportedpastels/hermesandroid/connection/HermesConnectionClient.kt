@@ -131,6 +131,10 @@ private data class HermesSessionRow(
     val cwd: String? = null,
     val pinned: Boolean = false,
     val archived: Boolean = false,
+    // Fencing identity for /api/sessions/{id} mutations: the server refuses an
+    // unfenced write (409 mutation_identity_required) and a stale one (409 conflict).
+    @SerialName("runtime_revision") val runtimeRevision: Long? = null,
+    @SerialName("runtime_generation") val runtimeGeneration: Long? = null,
 )
 
 @Serializable
@@ -589,6 +593,9 @@ interface HermesConnectionClient {
         title: String? = null,
         archived: Boolean? = null,
         pinned: Boolean? = null,
+        requestId: String? = null,
+        expectedRevision: Long? = null,
+        expectedGeneration: Long? = null,
     ): SessionUpdateResult = throw UnsupportedOperationException()
 
     suspend fun deleteSession(
@@ -596,6 +603,9 @@ interface HermesConnectionClient {
         accessToken: String,
         durableSessionId: DurableSessionId,
         profile: String? = null,
+        requestId: String? = null,
+        expectedRevision: Long? = null,
+        expectedGeneration: Long? = null,
     ): Unit = throw UnsupportedOperationException()
 
     suspend fun bulkDeleteSessions(
@@ -869,6 +879,9 @@ class HttpHermesConnectionClient(
         title: String?,
         archived: Boolean?,
         pinned: Boolean?,
+        requestId: String?,
+        expectedRevision: Long?,
+        expectedGeneration: Long?,
     ): SessionUpdateResult {
         require(title != null || archived != null || pinned != null) { "Session update is empty" }
         val response = client.patch(
@@ -876,6 +889,11 @@ class HttpHermesConnectionClient(
         ) {
             hermesAuth(accessToken)
             contentType(ContentType.Application.Json)
+            // The owner commits only fenced writes: without an identity it answers 409 and the
+            // sidebar row the UI just removed comes back on the next list refresh.
+            requestId?.takeIf { it.isNotBlank() }?.let { parameter("request_id", it) }
+            expectedRevision?.let { parameter("expected_revision", it) }
+            expectedGeneration?.let { parameter("expected_generation", it) }
             setBody(
                 json.encodeToString(
                     SessionUpdateRequest(
@@ -889,7 +907,10 @@ class HttpHermesConnectionClient(
         }
         val body = response.readBodyTextBounded()
         if (!response.status.isSuccess()) {
-            throw HermesConnectionException("Hermes session update returned HTTP ${response.status.value}")
+            throw HermesConnectionException(
+                "Hermes session update returned HTTP ${response.status.value}" +
+                    body.takeIf { it.isNotBlank() }?.let { ": ${it.take(200)}" }.orEmpty(),
+            )
         }
         return json.decodeFromString<SessionUpdateResult>(body)
     }
@@ -899,16 +920,25 @@ class HttpHermesConnectionClient(
         accessToken: String,
         durableSessionId: DurableSessionId,
         profile: String?,
+        requestId: String?,
+        expectedRevision: Long?,
+        expectedGeneration: Long?,
     ) {
         val response = client.delete(
             "${serverOrigin.value}/api/sessions/${durableSessionId.value.encodeURLPathPart()}",
         ) {
             hermesAuth(accessToken)
             profile?.takeIf { it != "default" }?.let { parameter("profile", it) }
+            requestId?.takeIf { it.isNotBlank() }?.let { parameter("request_id", it) }
+            expectedRevision?.let { parameter("expected_revision", it) }
+            expectedGeneration?.let { parameter("expected_generation", it) }
         }
-        response.readBodyTextBounded()
+        val body = response.readBodyTextBounded()
         if (!response.status.isSuccess()) {
-            throw HermesConnectionException("Hermes session deletion returned HTTP ${response.status.value}")
+            throw HermesConnectionException(
+                "Hermes session deletion returned HTTP ${response.status.value}" +
+                    body.takeIf { it.isNotBlank() }?.let { ": ${it.take(200)}" }.orEmpty(),
+            )
         }
     }
 
@@ -2069,6 +2099,8 @@ class HttpHermesConnectionClient(
                 profile = row.profile?.takeIf(String::isNotBlank),
                 pinned = row.pinned,
                 archived = row.archived,
+                runtimeRevision = row.runtimeRevision,
+                runtimeGeneration = row.runtimeGeneration,
             )
         }.distinctBy { it.id }
             .take(boundedLimit)

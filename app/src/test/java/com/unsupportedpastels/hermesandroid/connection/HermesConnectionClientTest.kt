@@ -111,6 +111,54 @@ class HermesConnectionClientTest {
     }
 
     @Test
+    fun sessionMutationsCarryTheOwnersFenceIdentity() = runTest {
+        // The owner commits only fenced writes (request_id + expected_revision [+ generation]).
+        // An unfenced delete is refused with 409 and the row the UI removed comes back, which
+        // read as "the session un-deleted itself".
+        val requests = mutableListOf<String>()
+        val engine = MockEngine { request ->
+            requests += "${request.method.value} ${request.url.encodedPath}?${request.url.encodedQuery}"
+            respond(
+                content = if (request.method == HttpMethod.Patch) {
+                    """{"ok":true,"title":"Renamed"}"""
+                } else {
+                    """{"ok":true}"""
+                },
+                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+            )
+        }
+        val client = HttpHermesConnectionClient(HttpClient(engine))
+        val origin = ServerOrigin.parse("https://hermes.example")
+        val id = DurableSessionId("stored/1")
+
+        client.updateSession(
+            origin,
+            "opaque-access",
+            id,
+            title = "Renamed",
+            requestId = "req-1",
+            expectedRevision = 7,
+            expectedGeneration = 3,
+        )
+        client.deleteSession(
+            origin,
+            "opaque-access",
+            id,
+            requestId = "req-2",
+            expectedRevision = 8,
+            expectedGeneration = 3,
+        )
+
+        assertEquals(
+            listOf(
+                "PATCH /api/sessions/stored%2F1?request_id=req-1&expected_revision=7&expected_generation=3",
+                "DELETE /api/sessions/stored%2F1?request_id=req-2&expected_revision=8&expected_generation=3",
+            ),
+            requests,
+        )
+    }
+
+    @Test
     fun transcriptSearchUsesBoundedProfileScopedServerFtsContract() = runTest {
         val engine = MockEngine { request ->
             assertEquals("/api/sessions/search", request.url.encodedPath)
