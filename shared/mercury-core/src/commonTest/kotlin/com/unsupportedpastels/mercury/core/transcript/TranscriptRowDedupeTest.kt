@@ -6,7 +6,7 @@ import kotlin.test.assertEquals
 class TranscriptRowDedupeTest {
     @Test
     fun keepsTheLastRowOfEachRepeatedUid() {
-        assertEquals(listOf(0, 1, 4, 5), TranscriptRowDedupe.keepLastPerUid(listOf("a", "b", "a", "b", "c", null)))
+        assertEquals(listOf(2, 3, 4, 5), TranscriptRowDedupe.keepLastPerUid(listOf("a", "b", "a", "b", "c", null)))
     }
 
     @Test
