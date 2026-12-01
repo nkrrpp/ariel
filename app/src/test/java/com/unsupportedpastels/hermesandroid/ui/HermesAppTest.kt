@@ -2500,6 +2500,8 @@ class HermesAppTest {
         assertEquals(sessionId to "", sent)
 
         composeRule.runOnIdle { isSending = true }
+        // The composer stays locked while this submission waits for its acknowledgement,
+        // which is why attaching is refused here even though an active turn alone allows it.
         composeRule.onNodeWithContentDescription("Attach files").assertIsNotEnabled()
         composeRule.onNodeWithContentDescription("Send message").assertIsNotEnabled()
     }

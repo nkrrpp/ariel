@@ -224,6 +224,8 @@ class HermesConnectionViewModel(
      * `prompt.queue` takes text only, so the client stages them itself.
      */
     private val deferredSends = mutableMapOf<DurableSessionId, ArrayDeque<DeferredComposerSend>>()
+    /** Sessions whose deferred submission is already being started, so it fires once. */
+    private val flushingDeferred = mutableSetOf<DurableSessionId>()
 
     private class DeferredComposerSend(
         val text: String,
@@ -514,10 +516,16 @@ class HermesConnectionViewModel(
                 if (deferredSends.isEmpty()) return@collect
                 for (sessionId in deferredSends.keys.toList()) {
                     val chat = snapshot.chatSessions[sessionId] ?: continue
-                    if (chat.isSending || chat.isQueueSubmitting) continue
+                    if (chat.isSending || chat.isQueueSubmitting) {
+                        // The submission we started is a turn now; the next queued item
+                        // must wait for it instead of firing in the same idle window.
+                        flushingDeferred.remove(sessionId)
+                        continue
+                    }
                     if (chat.connectionPhase == ChatConnectionPhase.Connecting ||
                         chat.connectionPhase == ChatConnectionPhase.Submitting
                     ) continue
+                    if (!flushingDeferred.add(sessionId)) continue
                     flushDeferredSend(sessionId)
                 }
             }
@@ -4680,7 +4688,10 @@ class HermesConnectionViewModel(
             return
         }
         if (queue.isEmpty()) deferredSends.remove(durableSessionId)
-        mutableAttachments.value = mutableAttachments.value + (durableSessionId to next.attachments)
+        // Keep anything the user attached while the turn was still running: those chips
+        // are part of this submission, not a replacement for it.
+        val current = mutableAttachments.value[durableSessionId].orEmpty()
+        mutableAttachments.value = mutableAttachments.value + (durableSessionId to (current + next.attachments))
         sendMessage(durableSessionId, next.text)
     }
 

@@ -1,6 +1,6 @@
 package com.unsupportedpastels.hermesandroid.ui
 
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasSetTextAction
@@ -37,7 +37,7 @@ class ActiveTurnSteerUiTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun activeControllerKeepsComposerForTrimmedSteerAndLeavesAttachmentsUnavailable() {
+    fun activeControllerKeepsComposerForTrimmedSteerAndQueuesMidTurnAttachments() {
         val sessionId = DurableSessionId("durable-steer")
         var steered: Pair<DurableSessionId, String>? = null
         val acceptedText = androidx.compose.runtime.mutableStateOf<String?>(null)
@@ -82,7 +82,9 @@ class ActiveTurnSteerUiTest {
         composeRule.onNodeWithContentDescription("Stop Hermes response").assertIsDisplayed()
         composeRule.onAllNodesWithContentDescription("Send message").assertCountEquals(0)
         composeRule.onAllNodesWithText("Steer").assertCountEquals(0)
-        composeRule.onNodeWithContentDescription("Attach files").assertIsNotEnabled()
+        // A file picked mid-turn is queued with its bytes held client-side, so the
+        // attach affordance stays live instead of going grey for the whole turn.
+        composeRule.onNodeWithContentDescription("Attach files").assertIsEnabled()
         composeRule.onNodeWithText("Guidance queued for the active turn").assertIsDisplayed()
         composeRule.onNodeWithText("A later steer was rejected").assertIsDisplayed()
         composeRule.runOnIdle {
