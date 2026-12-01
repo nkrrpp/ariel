@@ -119,9 +119,6 @@ class MainActivity : ComponentActivity() {
             }
         }
         connectionViewModel.supplyBrowserOpener(openSignInBrowser)
-        val appVersion = runCatching {
-            packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
-        }.getOrDefault("")
         setContent {
             HermesAndroidTheme {
                 val snapshot by connectionViewModel.snapshots.collectAsStateWithLifecycle()
@@ -520,7 +517,9 @@ internal fun HermesAppHost(
             saved
         },
         operations = com.unsupportedpastels.hermesandroid.ui.SettingsOperations(
-            appVersion = appVersion,
+            appVersion = installedVersionLabel(
+                androidx.compose.ui.platform.LocalContext.current,
+            ),
             onRestartGateway = { connectionViewModel?.restartGateway() },
             onLoadLogs = { file, level -> connectionViewModel?.loadLogs(file = file, level = level) },
             onLoadSkills = { connectionViewModel?.loadSkills() },
@@ -735,3 +734,8 @@ private suspend fun <T> resultPreservingCancellation(block: suspend () -> T): Re
 } catch (error: Throwable) {
     Result.failure(error)
 }
+
+/** Version shown on Settings → System; best-effort, never worth a crash. */
+private fun installedVersionLabel(context: android.content.Context): String = runCatching {
+    context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+}.getOrDefault("")

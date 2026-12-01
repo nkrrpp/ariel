@@ -39,7 +39,7 @@ import com.unsupportedpastels.hermesandroid.gateway.SkillsState
  * Everything Settings → System / Logs / Skills / MCP needs from the connection layer, bundled so
  * the settings screens take one parameter instead of eight.
  */
-internal data class SettingsOperations(
+data class SettingsOperations(
     val appVersion: String = "",
     val onRestartGateway: () -> Unit = {},
     val onLoadLogs: (file: String, level: String) -> Unit = { _, _ -> },

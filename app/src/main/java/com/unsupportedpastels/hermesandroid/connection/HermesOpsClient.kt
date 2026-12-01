@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  * Read-only (plus MCP toggle and gateway restart) calls behind Settings → System / Logs / Skills /
  * MCP. All of them are plain dashboard REST endpoints, so the app needs no new protocol surface.
  */
-internal class HermesOpsClient(
+class HermesOpsClient(
     private val client: HttpClient,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
