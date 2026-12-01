@@ -140,8 +140,7 @@ class HermesChatIntegrationTest {
         assertEquals(listOf("director"), client.transcriptProfiles)
         assertEquals("director", initial.resumedProfile)
 
-        // Opening an idle session closes it; reconnect for Send, then recover.
-        sessions.addFirst(initial)
+        // The idle session keeps its channel now, so Send resumes on it, then recovers.
         viewModel.sendMessage(durableId, "Recover this turn")
         advanceUntilIdle()
         assertEquals("director", recovered.resumedProfile)
@@ -2648,7 +2647,7 @@ class HermesChatIntegrationTest {
     }
 
     @Test
-    fun openingCompletedSessionClosesIdleSocketAfterReconciliation() = runTest(dispatcher) {
+    fun openingCompletedSessionKeepsItsIdleSocketForTheNextSend() = runTest(dispatcher) {
         val session = ReconnectingChatSession(
             runtimeId = "runtime-open-idle",
             running = false,
@@ -2660,7 +2659,9 @@ class HermesChatIntegrationTest {
         viewModel.openSession(durableId)
         advanceUntilIdle()
 
-        assertTrue(session.closed)
+        // The channel stays: closing it here made every following send mint a ticket, dial the
+        // socket and resume the runtime again, which is what the connect/disconnect flicker was.
+        assertFalse(session.closed)
         assertFalse(viewModel.snapshots.value.chatSessions.getValue(durableId).isLoading)
     }
 

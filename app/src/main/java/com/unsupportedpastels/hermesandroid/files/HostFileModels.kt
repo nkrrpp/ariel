@@ -7,7 +7,11 @@ import java.io.File
 const val MAX_HOST_FILE_ENTRIES = 500
 const val MAX_HOST_FILE_PATH_LENGTH = 1_024
 const val MAX_HOST_FILE_NAME_LENGTH = 255
-const val MAX_HOST_FILE_BYTES = 10 * 1024 * 1024
+// 64 MB. The old 10 MB cap silently failed every real download larger than a photo — a build
+// artifact, a zip, a log bundle — with "host file was too large", which reads to the user as
+// "downloads are broken". The bytes are still buffered in memory, so this is a ceiling that keeps
+// a runaway file from eating the heap, not an invitation to stream a 2 GB ISO.
+const val MAX_HOST_FILE_BYTES = 64 * 1024 * 1024
 
 /** Metadata returned by the official managed-files listing. */
 data class HostFileEntry(

@@ -1,8 +1,10 @@
 package com.unsupportedpastels.hermesandroid.ui
 
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.media.MediaPlayer
+import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -192,6 +194,7 @@ internal fun ArtifactBrowserSheet(
     val scope = rememberCoroutineScope()
 
     var pendingSave by remember { mutableStateOf<Artifact?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var selectedType by rememberSaveable { mutableStateOf<ArtifactType?>(null) }
@@ -236,6 +239,57 @@ internal fun ArtifactBrowserSheet(
             )
         }
     }
+    /**
+     * One-tap save into the phone's own Downloads folder.
+     *
+     * The picker below is the flexible path, but it makes every download a navigation exercise, and
+     * on scoped storage the file only lands where the user thinks it did after they hunt for it.
+     * MediaStore.Downloads needs no permission on API 29+ and puts the file where Files, the
+     * Downloads app and every share sheet already look.
+     */
+    fun saveToDownloads(artifact: Artifact) {
+        scope.launch {
+            onLoadManagedFile(artifact.source).fold(
+                onSuccess = { content ->
+                    runCatching {
+                        withContext(Dispatchers.IO) {
+                            val resolver = context.contentResolver
+                            val pending = ContentValues().apply {
+                                put(MediaStore.Downloads.DISPLAY_NAME, artifact.displayName)
+                                put(MediaStore.Downloads.MIME_TYPE, content.mimeType)
+                                put(MediaStore.Downloads.IS_PENDING, 1)
+                            }
+                            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, pending)
+                                ?: error("Downloads folder could not be opened")
+                            try {
+                                resolver.openOutputStream(uri, "w")?.use { output ->
+                                    output.write(content.bytes)
+                                } ?: error("Downloads folder could not be written")
+
+                                resolver.update(
+                                    uri,
+                                    ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) },
+                                    null,
+                                    null,
+                                )
+                            } catch (failure: Throwable) {
+                                // A half-written pending row would sit invisible in the folder forever.
+                                resolver.delete(uri, null, null)
+                                throw failure
+                            }
+                        }
+                        notice = "Downloads/${artifact.displayName} 에 저장했습니다"
+                    }.onFailure { failure ->
+                        error = failure.message?.take(160) ?: "Could not save artifact"
+                    }
+                },
+                onFailure = { failure ->
+                    error = failure.message?.take(160) ?: "Could not download artifact"
+                },
+            )
+        }
+    }
+
     val saveLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("*/*"),
     ) { destination ->
@@ -310,6 +364,9 @@ internal fun ArtifactBrowserSheet(
             error?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
+            notice?.let {
+                Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+            }
             if (filteredArtifacts.isEmpty()) {
                 Text(
                     if (artifacts.isEmpty()) "No artifacts in this chat" else "No matching artifacts",
@@ -361,10 +418,11 @@ internal fun ArtifactBrowserSheet(
                                     horizontalArrangement = Arrangement.End,
                                 ) {
                                     TextButton(onClick = { shareManaged(artifact) }) { Text("Share") }
+                                    TextButton(onClick = { saveToDownloads(artifact) }) { Text("Save to Downloads") }
                                     TextButton(onClick = {
                                         pendingSave = artifact
                                         saveLauncher.launch(artifact.displayName)
-                                    }) { Text("Save") }
+                                    }) { Text("Save as…") }
                                 }
                             }
                             if (
