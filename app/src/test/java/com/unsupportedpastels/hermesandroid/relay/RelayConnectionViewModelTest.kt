@@ -183,30 +183,32 @@ class RelayConnectionViewModelTest {
         val id = DurableSessionId("relay-session-1")
         viewModel.openSession(id).join()
         val controller = sessions.last()
+        val metadataBarrier = kotlinx.coroutines.CompletableDeferred<Unit>()
         controller.processBlockCall = controller.processCalls + 1
-        controller.processBarrier = kotlinx.coroutines.CompletableDeferred()
+        controller.processBarrier = metadataBarrier
         val sending = viewModel.sendMessage(id, "bounded metadata")
         runCurrent()
-        assertEquals(0, controller.submitCalls)
-        advanceTimeBy(5_001)
-        runCurrent()
+        // The prompt leaves at once; the unanswered metadata call rides alongside the send
+        // instead of standing in front of it (it used to hold the composer for up to 5 s).
         assertEquals(1, controller.submitCalls)
         assertEquals(true, sending.isCompleted)
         assertEquals(0, controller.closeCalls)
         assertEquals(1L, viewModel.snapshots.value.chatSessions.getValue(id).acceptedSubmissionCount)
+        // Answering the metadata afterwards must never submit the prompt a second time.
+        metadataBarrier.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(1, controller.submitCalls)
+        assertEquals(1L, viewModel.snapshots.value.chatSessions.getValue(id).acceptedSubmissionCount)
     }
 
     @Test
-    fun competingSendOpensItsOwnChannelBesideAttachmentStagingController() = pendingSendCannotBeEvicted(false)
-
-    @Test
-    fun competingSendOpensItsOwnChannelBesideConnectingControllerDuringMetadata() = pendingSendCannotBeEvicted(true)
+    fun competingSendOpensItsOwnChannelWhileFirstSendIsInFlight() = pendingSendCannotBeEvicted()
 
     /**
      * A second session on the same phone never waits for, evicts, or closes
      * the first: it opens its own lease channel and its send is accepted.
      */
-    private fun pendingSendCannotBeEvicted(connecting: Boolean) = runTest(dispatcher) {
+    private fun pendingSendCannotBeEvicted() = runTest(dispatcher) {
         val sessions = mutableListOf<FakeRelaySession>()
         val viewModel = relayViewModel { FakeRelaySession().also { sessions += it } }
         advanceUntilIdle()
@@ -215,21 +217,18 @@ class RelayConnectionViewModelTest {
         viewModel.openSession(id).join()
         val controller = sessions.last()
         val barrier = kotlinx.coroutines.CompletableDeferred<Unit>()
-        if (connecting) {
-            controller.processBlockCall = controller.processCalls + 1
-            controller.processBarrier = barrier
-        } else {
-            controller.attachBarrier = barrier
-            viewModel.addAttachments(id, listOf(com.unsupportedpastels.hermesandroid.app.ComposerAttachment(
-                "a1", "content://provider/report", "report.txt", "text/plain", 5,
-            )))
-        }
+        // Attachment staging is the remaining step that legitimately happens before the bubble.
+        controller.attachBarrier = barrier
+        viewModel.addAttachments(id, listOf(com.unsupportedpastels.hermesandroid.app.ComposerAttachment(
+            "a1", "content://provider/report", "report.txt", "text/plain", 5,
+        )))
         val first = viewModel.sendMessage(id, "first")
         runCurrent()
         assertEquals(false, viewModel.snapshots.value.chatSessions.getValue(id).isSending)
-        assertEquals(if (connecting) com.unsupportedpastels.hermesandroid.gateway.ChatConnectionPhase.Connecting
-            else com.unsupportedpastels.hermesandroid.gateway.ChatConnectionPhase.Submitting,
-            viewModel.snapshots.value.chatSessions.getValue(id).connectionPhase)
+        assertEquals(
+            com.unsupportedpastels.hermesandroid.gateway.ChatConnectionPhase.Submitting,
+            viewModel.snapshots.value.chatSessions.getValue(id).connectionPhase,
+        )
         val count = sessions.size
         viewModel.sendMessage(DurableSessionId("relay-session-2"), "competing").join()
         assertEquals("pending controller must not be closed", 0, controller.closeCalls)
