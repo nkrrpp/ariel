@@ -25,6 +25,15 @@ android {
     // stays empty and the release build is produced unsigned, so contributors
     // without the key aren't broken and no signing material lives in the repo.
     signingConfigs {
+        // The fork APK updates itself in place, so every build must carry the SAME key. AGP's
+        // default debug key is regenerated per machine and per CI run, and an APK signed with a
+        // different key cannot install over the previous one — that is why the update failed.
+        create("fork") {
+            storeFile = file("../keystore/fork-debug.jks")
+            storePassword = "forktest123"
+            keyAlias = "fork"
+            keyPassword = "forktest123"
+        }
         create("release") {
             val storeFilePath = System.getenv("UPLOAD_KEYSTORE_PATH")
             if (storeFilePath != null) {
@@ -42,6 +51,8 @@ android {
             // so one phone can run both and compare them side by side.
             applicationIdSuffix = ".fork"
             versionNameSuffix = "-fork"
+            // Stable key instead of AGP's per-run debug key.
+            signingConfig = signingConfigs.getByName("fork")
         }
         release {
             isMinifyEnabled = false
