@@ -75,6 +75,27 @@ class TranscriptEngineTest {
         assertEquals("replacement", state.rows.single().text)
     }
 
+    @Test
+    fun aNewTurnDoesNotWriteIntoAnEarlierUnfinishedRow() {
+        // The completion frame of an interrupted turn can be lost; the row stays open behind the
+        // user's next message. The next answer belongs to a new row, not on top of that one.
+        val stale = TranscriptSnapshot(
+            rows = listOf(
+                TranscriptRow(id = 1, role = "assistant", text = "asked earlier", completed = false),
+                TranscriptRow(id = 2, role = "user", text = "next question", completed = true),
+            ),
+            nextRowId = 3,
+        )
+        val state = reduce(
+            ChatEvent.MessageStart(sid, null),
+            ChatEvent.MessageDelta(sid, "fresh"),
+            from = stale,
+        )
+        assertEquals(3, state.rows.size)
+        assertEquals("asked earlier", state.rows[0].text)
+        assertEquals("fresh", state.rows[2].text)
+    }
+
     // --- interrupt sentinel ---------------------------------------------------
 
     @Test

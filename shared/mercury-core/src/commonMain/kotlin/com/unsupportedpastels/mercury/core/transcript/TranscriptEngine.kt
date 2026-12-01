@@ -116,7 +116,10 @@ object TranscriptEngine {
 
     fun apply(state: TranscriptSnapshot, event: ChatEvent): TranscriptSnapshot = when (event) {
         is ChatEvent.MessageStart -> {
-            val last = state.lastOpenAssistantIndex()
+            // A finished-but-unclosed row from an earlier turn (the completion frame was lost in a
+            // reconnect) must not receive this turn's text: a start frame only continues the row
+            // that is still the tail of the transcript.
+            val last = state.lastOpenAssistantIndex()?.takeIf { it == state.rows.lastIndex }
             if (last != null) {
                 state.updateRow(last) { row ->
                     event.text?.let { row.copy(text = it) } ?: row
@@ -127,7 +130,9 @@ object TranscriptEngine {
         }
 
         is ChatEvent.MessageDelta -> {
-            val last = state.lastOpenAssistantIndex()
+            // Same rule as the start frame: never append a new turn's deltas to an older row that
+            // merely never received its completion.
+            val last = state.lastOpenAssistantIndex()?.takeIf { it == state.rows.lastIndex }
             if (last != null) {
                 state.updateRow(last) { it.copy(text = it.text + event.text) }
             } else {
