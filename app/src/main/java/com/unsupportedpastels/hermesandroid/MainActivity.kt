@@ -58,8 +58,13 @@ import com.unsupportedpastels.hermesandroid.ui.PaneLayoutPreferencesViewModel
 import com.unsupportedpastels.hermesandroid.ui.ProjectDockState
 import com.unsupportedpastels.hermesandroid.ui.ProjectIconAssignmentsState
 import com.unsupportedpastels.hermesandroid.ui.ProjectIconViewModel
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val incomingShare = MutableStateFlow<SharePayload?>(null)
@@ -93,6 +98,18 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         com.unsupportedpastels.hermesandroid.relay.RelayDeviceIdentity.initialize(applicationContext)
         consumeIncomingShare(intent)
+        // One quiet launch check of the dist manifest: a newer build only lights the settings
+        // badge. Nothing is downloaded, and a failed check stays silent.
+        lifecycleScope.launch {
+            delay(3_000L)
+            val update = runCatching {
+                withContext(Dispatchers.IO) {
+                    com.unsupportedpastels.hermesandroid.update.ForkUpdater()
+                        .check(com.unsupportedpastels.hermesandroid.update.ForkUpdater.installedVersionCode(applicationContext))
+                }
+            }.getOrNull()
+            com.unsupportedpastels.hermesandroid.update.UpdateAvailability.publish(update)
+        }
         enableEdgeToEdge()
         window.isNavigationBarContrastEnforced = false
         setContent {

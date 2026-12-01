@@ -9,6 +9,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +45,12 @@ internal fun ForkUpdateItem(modifier: Modifier = Modifier) {
     val updater = remember { ForkUpdater() }
     var state by remember { mutableStateOf<ForkUpdateState>(ForkUpdateState.Idle) }
     val busy = state is ForkUpdateState.Checking || state is ForkUpdateState.Downloading
+    // The launch check already asked the dist repo; show its answer instead of an idle row.
+    val launchUpdate by UpdateAvailability.update.collectAsState()
+    LaunchedEffect(launchUpdate) {
+        val found = launchUpdate
+        if (found != null && state is ForkUpdateState.Idle) state = ForkUpdateState.Available(found)
+    }
 
     fun check() {
         state = ForkUpdateState.Checking
@@ -64,6 +72,7 @@ internal fun ForkUpdateItem(modifier: Modifier = Modifier) {
                 state = ForkUpdateState.Failed(error.message ?: "다운로드 실패")
                 return@launch
             }
+            UpdateAvailability.publish(null)
             state = ForkUpdateState.Ready(update, apk)
             runCatching { updater.install(context, apk) }
                 .onFailure { state = ForkUpdateState.Failed(it.message ?: "설치 화면을 열 수 없습니다") }

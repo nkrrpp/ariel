@@ -31,6 +31,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -48,6 +50,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -398,14 +401,29 @@ internal fun SessionListScreen(
                                     contentDescription = null,
                                 )
                             }
-                            IconButton(
-                                enabled = serverSettingsState !is ServerSettingsState.Loading,
-                                onClick = dropUnlessResumed { onConfigureServer() },
-                                modifier = Modifier.semantics {
-                                    contentDescription = "Settings"
+                            val availableUpdate by
+                                com.unsupportedpastels.hermesandroid.update.UpdateAvailability.update
+                                    .collectAsState()
+                            BadgedBox(
+                                badge = {
+                                    if (availableUpdate != null) {
+                                        Badge(
+                                            modifier = Modifier.semantics {
+                                                contentDescription = "Update available"
+                                            },
+                                        )
+                                    }
                                 },
                             ) {
-                                Text("⚙", style = MaterialTheme.typography.titleMedium)
+                                IconButton(
+                                    enabled = serverSettingsState !is ServerSettingsState.Loading,
+                                    onClick = dropUnlessResumed { onConfigureServer() },
+                                    modifier = Modifier.semantics {
+                                        contentDescription = "Settings"
+                                    },
+                                ) {
+                                    Text("⚙", style = MaterialTheme.typography.titleMedium)
+                                }
                             }
                         }
                     },
