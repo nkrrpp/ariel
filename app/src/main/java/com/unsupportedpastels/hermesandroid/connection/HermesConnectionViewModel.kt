@@ -292,6 +292,17 @@ class HermesConnectionViewModel(
     /** Sessions eligible for one foreground-only reconnect after bounded recovery. */
     private val automaticChatReconnects = mutableSetOf<DurableSessionId>()
 
+    /**
+     * The session whose chat screen is on top.
+     *
+     * Only this one keeps its WebSocket open while idle: opening another session releases the
+     * previous channel, so browsing twenty sessions leaves one connection, not twenty. Before this,
+     * every open closed its channel immediately and every send had to mint a ticket, dial the
+     * socket and resume the runtime again — the visible "connecting / disconnected" flicker and a
+     * four round-trip send on a phone link.
+     */
+    private var openChatSessionId: DurableSessionId? = null
+
     private val mutableSlashCompletions =
         MutableStateFlow<Map<DurableSessionId, SlashCompletionState>>(emptyMap())
     val slashCompletions: StateFlow<Map<DurableSessionId, SlashCompletionState>> =
@@ -3381,8 +3392,29 @@ class HermesConnectionViewModel(
         return envelope.messages
     }
 
+    /**
+     * Releases the channel of the session that was on screen before [incoming].
+     *
+     * An idle channel is cheap to keep and expensive to rebuild (ticket + socket + resume), so the
+     * one on screen stays. A channel with a turn in flight is never touched here — background work
+     * must not be interrupted by navigation.
+     */
+    private fun releasePreviousSessionChannel(incoming: DurableSessionId) {
+        val previous = openChatSessionId
+        openChatSessionId = incoming
+        if (previous == null || previous == incoming) return
+
+        val controller = liveControllers[previous] ?: return
+        val chat = mutableSnapshots.value.chatSessions[previous]
+        val busy = chat?.isSending == true || chat?.messages?.any { it.isStreaming } == true
+        if (busy) return
+
+        detachController(previous, controller.session, closeSession = true)
+    }
+
     fun openSession(durableSessionId: DurableSessionId): Job {
         pinChatProfile(durableSessionId)
+        releasePreviousSessionChannel(durableSessionId)
         sessionControllerRegistry.chatJobs[durableSessionId]?.takeIf { it.isActive }?.let { return it }
         if (durableSessionId in pendingDraftSessions) {
             // Selecting a local draft is UI navigation only. Its runtime is opened
@@ -3504,7 +3536,9 @@ class HermesConnectionViewModel(
                         operationGeneration = operationGeneration,
                         accessToken = accessToken,
                         durableSessionId = durableSessionId,
-                        closeWhenIdle = true,
+                        // Keep the channel open while this session is the one on screen: closing it
+                        // made the next send pay ticket + dial + resume again.
+                        closeWhenIdle = false,
                     ).let { session ->
                         liveControllers[durableSessionId]?.let { controller ->
                             loadProcessRowsIfCurrent(
