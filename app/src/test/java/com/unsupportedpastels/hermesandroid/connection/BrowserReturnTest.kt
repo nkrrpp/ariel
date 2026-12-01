@@ -6,6 +6,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -48,6 +49,27 @@ class BrowserReturnTest {
         windowFocused.value = true
         runCurrent()
 
+        assertTrue(result.isCompleted)
+    }
+
+    @Test
+    fun browserReturnCompletesWhenTheFocusSignalNeverArrives() = runTest(dispatcher) {
+        // A recreated activity, or an OEM that ships no window-focus event, used to strand the
+        // sign-in coroutine for the whole budget: the exchange never ran and the app fell back to
+        // "Sign in required" with a token the server had already handed out.
+        val windowFocused = MutableStateFlow(true)
+        var launched = false
+
+        val result = async {
+            launchBrowserAndAwaitReturn(
+                windowFocused = windowFocused,
+                leaveTimeoutMs = 10L,
+                returnTimeoutMs = 10L,
+            ) { launched = true }
+        }
+        advanceUntilIdle()
+
+        assertTrue(launched)
         assertTrue(result.isCompleted)
     }
 }

@@ -35,6 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -307,6 +308,7 @@ class HermesNativeLogin(
         const val CALLBACK_ACCEPT_POLL_MILLIS = 250
         const val CALLBACK_READ_TIMEOUT_MILLIS = 1_000
         const val CALLBACK_REQUEST_DEADLINE_MILLIS = 3_000
+        const val EXCHANGE_READY_TIMEOUT_MILLIS = 120_000L
         const val MAX_REQUEST_LINE_BYTES = 8 * 1024
         const val BAD_REQUEST_BODY = "<!doctype html><title>Bad Request</title>"
         const val SIGN_IN_FAILED_BODY = """
@@ -356,9 +358,13 @@ class HermesNativeLogin(
                 coroutineScope {
                     val browserJob = launch { openBrowser(authorizeUrl) }
                     val code = awaitCallback(serverSocket, state)
-                    awaitExchangeReady()
+                    // The focus signal is a hint, not a gate: if it never arrives the exchange still
+                    // has to run, or a completed browser login silently returns to "Sign in required".
+                    withTimeoutOrNull(EXCHANGE_READY_TIMEOUT_MILLIS) { awaitExchangeReady() }
                     val tokens = exchanger.exchange(serverOrigin, code, verifier)
-                    browserJob.join()
+                    // Never join an unbounded focus wait: the callback is already in hand and a
+                    // browser job still parked there would swallow the token we just received.
+                    browserJob.cancelAndJoin()
                     tokens
                 }
             }
