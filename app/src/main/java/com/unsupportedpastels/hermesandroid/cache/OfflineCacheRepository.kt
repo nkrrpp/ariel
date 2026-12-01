@@ -87,7 +87,10 @@ class EncryptedOfflineCacheRepository(
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val aead by lazy(LazyThreadSafetyMode.SYNCHRONIZED, aeadFactory)
     private val mutableTranscriptCachingEnabled = MutableStateFlow(
-        preferences.getBoolean(TRANSCRIPT_CACHING_ENABLED_KEY, false),
+        // On by default: the transcript cache is what makes re-entering a session paint instantly
+        // instead of waiting on a network round trip with a spinner. Opening a chat was the slowest
+        // thing in the app purely because this shipped off.
+        preferences.getBoolean(TRANSCRIPT_CACHING_ENABLED_KEY, true),
     )
     private val operationMutex = Mutex()
 
