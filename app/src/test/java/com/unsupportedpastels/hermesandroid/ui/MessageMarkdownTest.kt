@@ -416,12 +416,10 @@ class MessageMarkdownTest {
     @Test
     fun blockQuoteCarriesTheBlockTextThatAnAnnotationSends() {
         val blocks = parseMessageMarkdown(
-            "- item one\n\n```kotlin\nval answer = 42\n```\n\n| a | b |\n| - | - |\n| 1 | 2 |",
+            "- item one\n\n```kotlin\nval answer = 42\n```\n\n| a | b |\n| --- | --- |\n| 1 | 2 |",
         )
         assertEquals("item one", markdownBlockQuote(blocks[0]))
         assertEquals("val answer = 42", markdownBlockQuote(blocks[1]))
-        val table = markdownBlockQuote(blocks[2]).lines()
-        assertEquals(listOf("a", "b"), table[0].split('|').map(String::trim))
-        assertEquals(listOf("1", "2"), table[1].split('|').map(String::trim))
+        assertEquals("a | b\n1 | 2", markdownBlockQuote(blocks[2]))
     }
 }
