@@ -73,4 +73,20 @@ class ChatEventFanOutTest {
             HermesChatEvent.MessageDelta(runtime, "d2"),
         ), collected)
     }
+
+    @Test
+    fun aLaterSubscriberDoesNotRereadConsumedEvents() = runTest {
+        val hub = ChatEventFanOut(capacity = 8)
+        val first = launch { hub.events.take(1).toList() }
+        testScheduler.runCurrent()
+        hub.publish(HermesChatEvent.MessageDelta(runtime, "only-once"))
+        first.join()
+
+        // Buffered-while-idle events are handed over once; a new collector must not
+        // see them again (that is what the sequential `events.first()` callers need).
+        hub.publish(HermesChatEvent.MessageDelta(runtime, "second"))
+        val collected = hub.events.take(1).toList()
+
+        assertEquals(listOf<HermesChatEvent>(HermesChatEvent.MessageDelta(runtime, "second")), collected)
+    }
 }

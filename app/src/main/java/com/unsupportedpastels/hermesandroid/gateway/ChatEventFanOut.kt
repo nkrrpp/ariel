@@ -13,15 +13,15 @@ import kotlinx.coroutines.flow.flow
  * gets its own bounded channel, so a slow collector drops its own intermediate
  * deltas without affecting the others.
  *
- * Events that arrive before anyone subscribes are kept in a bounded backlog and
- * replayed to each subscription; that preserves the old "buffered until collected"
- * behaviour which startup and the gateway tests rely on. Consumers filter by
- * runtime session id, so replaying the backlog to a newcomer cannot leak another
- * session's rows.
+ * Events that arrive while nobody is listening are buffered and handed to the next
+ * subscriber, which preserves the old "channel buffers until collected" behaviour
+ * (startup and the gateway tests rely on it). Once a subscriber exists, events go
+ * only to the live subscribers, so a later collector never re-reads events that
+ * somebody already consumed.
  */
 internal class ChatEventFanOut(private val capacity: Int) {
     private val lock = Any()
-    private val backlog = ArrayDeque<HermesChatEvent>()
+    private val buffered = ArrayDeque<HermesChatEvent>()
     private val subscribers = mutableSetOf<Channel<HermesChatEvent>>()
     private var closed = false
 
@@ -31,8 +31,13 @@ internal class ChatEventFanOut(private val capacity: Int) {
             if (closed) {
                 null
             } else {
+                val pending = if (subscribers.isEmpty()) {
+                    buffered.toList().also { buffered.clear() }
+                } else {
+                    emptyList()
+                }
                 subscribers += channel
-                backlog.toList()
+                pending
             }
         }
         if (replay == null) return@flow
@@ -48,9 +53,12 @@ internal class ChatEventFanOut(private val capacity: Int) {
     fun publish(event: HermesChatEvent) {
         synchronized(lock) {
             if (!closed) {
-                backlog.addLast(event)
-                while (backlog.size > capacity) backlog.removeFirst()
-                subscribers.forEach { it.trySend(event) }
+                if (subscribers.isEmpty()) {
+                    buffered.addLast(event)
+                    while (buffered.size > capacity) buffered.removeFirst()
+                } else {
+                    subscribers.forEach { it.trySend(event) }
+                }
             }
         }
     }
@@ -63,6 +71,7 @@ internal class ChatEventFanOut(private val capacity: Int) {
                 closed = true
                 val current = subscribers.toList()
                 subscribers.clear()
+                buffered.clear()
                 current
             }
         }
