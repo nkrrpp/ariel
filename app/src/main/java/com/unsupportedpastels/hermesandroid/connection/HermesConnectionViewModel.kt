@@ -520,6 +520,11 @@ class HermesConnectionViewModel(
             var wasBackground = false
             appForegroundStates.collect { foreground ->
                 if (foreground) {
+                    // Resuming is the one moment the app can renew a nearly-expired access token
+                    // without a request failing first. Doing it here removes the cliff where the
+                    // first call after the (short) token lifetime came back 401 and the user was
+                    // asked to sign in again.
+                    refreshTokensIfStale()
                     maybeReconnectOnForeground()
                     if (wasBackground) {
                         // One bounded read for the session on screen. A resume used to fan out an
@@ -1311,7 +1316,40 @@ class HermesConnectionViewModel(
         if (mutableSnapshots.value.authenticationState == AuthenticationState.Authenticated && accessToken == null) {
             throw HermesConnectionException("Hermes host files require authentication")
         }
-        return operationGuard.run(scope) { block(scope.origin, accessToken) }
+        return try {
+            operationGuard.run(scope) { block(scope.origin, accessToken) }
+        } catch (rejected: HermesAuthenticationRejectedException) {
+            // A 401 usually means the access token aged out, not that the session is gone. Renew
+            // once and retry before telling the user to sign in again — retrying only after
+            // dropping to "Sign in required" was the instability: a blip became a logout.
+            val renewed = tokenRefreshMutex.withLock {
+                forceRefreshLocked(scope.origin, scope.generation)
+            }
+            operationGuard.ensureCurrent(scope)
+            if (renewed == null) throw rejected
+            operationGuard.run(scope) { block(scope.origin, renewed) }
+        }
+    }
+
+    /** Unconditional refresh, used after a 401 when the token is expired by the server's clock. */
+    private suspend fun forceRefreshLocked(
+        origin: ServerOrigin,
+        expectedGeneration: Long,
+    ): String? {
+        if (generation != expectedGeneration || activeOrigin != origin) {
+            throw CancellationException("Server origin was replaced")
+        }
+        val active = activeTokens
+            ?.takeIf { it.origin == origin && it.generation == expectedGeneration }
+            ?: return null
+        val client = refreshClient ?: return null
+        if (active.tokens.refreshToken.isBlank() || active.tokens.provider.isBlank()) return null
+        val refreshed = client.refresh(origin, active.tokens.refreshToken, active.tokens.provider)
+        if (refreshed != active.tokens) tokenStore?.save(origin, refreshed)
+        if (generation == expectedGeneration && activeOrigin == origin) {
+            activeTokens = ActiveTokenRecord(origin, expectedGeneration, refreshed)
+        }
+        return refreshed.accessToken
     }
 
     suspend fun refreshVoiceCapabilities() = voiceSettingsOwner.refresh()
@@ -7444,6 +7482,29 @@ class HermesConnectionViewModel(
         }
         activeTokens = ActiveTokenRecord(origin, expectedGeneration, refreshed)
         return refreshed.accessToken
+    }
+
+    private suspend fun refreshTokensIfStale() {
+        val origin = activeOrigin ?: return
+        val expectedGeneration = generation
+        if (mutableSnapshots.value.authenticationState != AuthenticationState.Authenticated) return
+        val active = activeTokens
+            ?.takeIf { it.origin == origin && it.generation == expectedGeneration }
+            ?: return
+        if (active.tokens.expiresAt <= 0L) return
+        if (active.tokens.expiresAt > nowEpochSeconds() + TOKEN_REFRESH_SKEW_SECONDS) return
+        try {
+            tokenRefreshMutex.withLock { refreshAndPublishTokensLocked(origin, expectedGeneration) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (expired: NativeRefreshExpiredException) {
+            // Only a refused refresh token is terminal; a network blip must never cost the session.
+            if (generation == expectedGeneration && activeOrigin == origin) {
+                publishSignInRequired("refresh token no longer accepted")
+            }
+        } catch (_: Exception) {
+            // Keep the tokens: the next request retries inside the same mutex.
+        }
     }
 
     private suspend fun refreshIfNeeded(
