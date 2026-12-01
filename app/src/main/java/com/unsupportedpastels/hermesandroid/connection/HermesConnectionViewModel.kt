@@ -3534,32 +3534,34 @@ class HermesConnectionViewModel(
                             val transcript = loadTranscriptWithProgress(
                                 origin, originGeneration, accessToken.orEmpty(), durableSessionId, profile,
                             )
-                            if (
-                                !isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration) ||
-                                profileGeneration != expectedProfileGeneration ||
-                                mutableSnapshots.value.selectedProfile != selectedProfile
-                            ) {
-                                liveSession?.cancel()
-                                return@launch
-                            }
-                            messages = transcript
-                            updateChat(durableSessionId) {
-                                it.copy(
-                                    messages = transcript,
-                                    isLoading = false,
-                                    error = null,
-                                    connectionPhase = ChatConnectionPhase.Idle,
-                                    transcriptSource = CacheSource.Live,
-                                )
-                            }
-                            if (relayTarget == null) {
-                                cachedSummary(durableSessionId)?.let { summary ->
-                                    persistCachedTranscript(origin, profile, summary, transcript, originGeneration)
+                            val stillCurrent =
+                                isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration) &&
+                                    profileGeneration == expectedProfileGeneration &&
+                                    mutableSnapshots.value.selectedProfile == selectedProfile
+                            if (stillCurrent) {
+                                messages = transcript
+                                updateChat(durableSessionId) {
+                                    it.copy(
+                                        messages = transcript,
+                                        isLoading = false,
+                                        error = null,
+                                        connectionPhase = ChatConnectionPhase.Idle,
+                                        transcriptSource = CacheSource.Live,
+                                    )
                                 }
+                                if (relayTarget == null) {
+                                    cachedSummary(durableSessionId)?.let { summary ->
+                                        persistCachedTranscript(origin, profile, summary, transcript, originGeneration)
+                                    }
+                                }
+                                // A channel failure must not hide the transcript that already landed.
+                                session = liveSession?.await()
+                            } else {
+                                liveSession?.cancel()
                             }
-                            // A channel failure must not hide the transcript that already landed.
-                            session = liveSession?.await()
                         }
+                        // A superseded open leaves `messages` unset: hand the session back untouched.
+                        if (messages == null) return@launch
                         liveFailure?.let { throw it }
                     } catch (unauthorized: HermesUnauthorizedException) {
                         if (retriedAfterUnauthorized) throw unauthorized
