@@ -5,7 +5,13 @@ enum class ConnectionDotState {
     /** Socket up and the token still works. */
     Connected,
 
-    /** Socket down but the app is actively retrying: a transient, not an error. */
+    /**
+     * First attach of this app run: there is nothing to reconnect *to* yet, and calling a
+     * cold open "Reconnecting" claims a failure that never happened.
+     */
+    Connecting,
+
+    /** Socket was up and is being rebuilt: a transient, not an error. */
     Reconnecting,
 
     /** No socket and no sign-in problem: the host is unreachable. */
@@ -24,7 +30,8 @@ object ConnectionDotPolicy {
     fun classify(connection: String, authentication: String): ConnectionDotState = when {
         authentication == "sign_in_required" -> ConnectionDotState.SignInRequired
         connection == "connected" -> ConnectionDotState.Connected
-        connection == "connecting" || connection == "recovering" -> ConnectionDotState.Reconnecting
+        connection == "connecting" -> ConnectionDotState.Connecting
+        connection == "recovering" -> ConnectionDotState.Reconnecting
         else -> ConnectionDotState.Disconnected
     }
 }

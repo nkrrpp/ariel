@@ -27,7 +27,7 @@ class ComposerActivityIntegrationTest {
         show(ChatSessionSnapshot(isSending = true, messages = listOf(
             ChatMessage(ChatMessageRole.User, "Question"),
             ChatMessage(ChatMessageRole.Assistant, "Visible answer", isStreaming = true, reasoningText = "Distinct reasoning"))))
-        compose.onNodeWithContentDescription("Activity: Writing").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Activity: Reporting").assertIsDisplayed()
         compose.onNode(hasTestTag("Composer activity line") and hasAnyAncestor(hasTestTag("Message composer"))).assertIsDisplayed()
         compose.onAllNodesWithText("Hermes is responding…").assertCountEquals(0)
         compose.onAllNodesWithTag("Session progress strip").assertCountEquals(0)
@@ -75,8 +75,8 @@ class ComposerActivityIntegrationTest {
             ChatMessage(ChatMessageRole.Assistant, "Old answer"),
             ChatMessage(ChatMessageRole.User, "New question")),
             runState = RunEventState(tools = listOf(RunToolRow("new", "latest_tool", state = RunToolState.Running)))))
-        compose.onNodeWithTag("Session timeline").performScrollToNode(hasTestTag("Turn activity"))
-        compose.onNodeWithTag("Turn activity").performClick()
+        // Steps are inline now: the intermediate message needs no disclosure to be seen.
+        compose.onNodeWithTag("Session timeline").performScrollToNode(hasText("Old intermediate"))
         compose.onNodeWithText("Old intermediate").assertIsDisplayed()
         compose.onAllNodesWithContentDescription("Running tool latest_tool").assertCountEquals(0)
     }
@@ -115,7 +115,7 @@ class ComposerActivityIntegrationTest {
             ChatMessage(ChatMessageRole.Assistant, "Final answer", reasoningText = "Distinct reasoning"))))
         compose.onNodeWithText("Final answer").assertIsDisplayed()
         compose.onAllNodesWithTag("Composer activity line").assertCountEquals(0)
-        compose.onNodeWithTag("Turn activity").performClick()
+        // Steps are inline: no disclosure to open before seeing the intermediate row.
         compose.onNodeWithText("Intermediate").assertIsDisplayed()
     }
 }

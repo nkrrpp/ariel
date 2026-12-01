@@ -242,8 +242,7 @@ class HermesAppTest {
             }
         }
 
-        composeRule.onNodeWithTag("Turn activity").assertIsDisplayed().performClick()
-        // The turn disclosure retains the expandable per-tool group.
+        // Tool rows render inline: the per-tool group is visible without a turn header.
         composeRule.onNodeWithContentDescription("3 actions, completed, collapsed")
             .assertIsDisplayed()
         composeRule.onAllNodesWithText("Tool").assertCountEquals(0)

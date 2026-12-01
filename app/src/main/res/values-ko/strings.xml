@@ -3,6 +3,7 @@
 
     <!-- 연결 점과 상세 시트 -->
     <string name="connection_connected">연결됨</string>
+    <string name="connection_connecting">연결 중</string>
     <string name="connection_reconnecting">재연결 중</string>
     <string name="connection_disconnected">연결 끊김</string>
     <string name="connection_sign_in_required">로그인 필요</string>

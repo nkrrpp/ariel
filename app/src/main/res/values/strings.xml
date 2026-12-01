@@ -3,6 +3,7 @@
 
     <!-- Connection dot and its sheet -->
     <string name="connection_connected">Connected</string>
+    <string name="connection_connecting">Connecting</string>
     <string name="connection_reconnecting">Reconnecting</string>
     <string name="connection_disconnected">Disconnected</string>
     <string name="connection_sign_in_required">Sign in required</string>

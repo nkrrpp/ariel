@@ -48,6 +48,8 @@ internal fun connectionDotColor(state: ConnectionDotState): Color = when (state)
     // Green says "awake and ready to take a message", which grey never did: grey read
     // as idle/offline right next to amber (retrying) and red (unreachable).
     ConnectionDotState.Connected -> Color(0xFF22C55E)
+    // A cold open: neither ready nor broken yet, so a calm grey beats a false amber.
+    ConnectionDotState.Connecting -> Color(0xFF94A3B8)
     ConnectionDotState.Reconnecting -> Color(0xFFD9A521)
     ConnectionDotState.Disconnected -> Color(0xFFDC2626)
     // Violet, not orange: amber already means "retrying", and two warm hues a shade apart
@@ -60,6 +62,7 @@ internal fun connectionDotColor(state: ConnectionDotState): Color = when (state)
 internal fun connectionDotLabel(state: ConnectionDotState): String = stringResource(
     when (state) {
         ConnectionDotState.Connected -> R.string.connection_connected
+        ConnectionDotState.Connecting -> R.string.connection_connecting
         ConnectionDotState.Reconnecting -> R.string.connection_reconnecting
         ConnectionDotState.Disconnected -> R.string.connection_disconnected
         ConnectionDotState.SignInRequired -> R.string.connection_sign_in_required

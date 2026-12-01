@@ -13,7 +13,9 @@ class ConnectionDotPolicyTest {
     @Test
     fun retryingLooksDifferentFromUnreachable() {
         assertEquals(ConnectionDotState.Connected, ConnectionDotPolicy.classify("connected", "authenticated"))
-        assertEquals(ConnectionDotState.Reconnecting, ConnectionDotPolicy.classify("connecting", "unknown"))
+        // A cold open is "connecting", never a reconnect.
+        assertEquals(ConnectionDotState.Connecting, ConnectionDotPolicy.classify("connecting", "unknown"))
+        assertEquals(ConnectionDotState.Connecting, ConnectionDotPolicy.classify("connecting", "authenticated"))
         assertEquals(ConnectionDotState.Reconnecting, ConnectionDotPolicy.classify("recovering", "authenticated"))
         assertEquals(ConnectionDotState.Disconnected, ConnectionDotPolicy.classify("disconnected", "unknown"))
     }
