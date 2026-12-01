@@ -21,11 +21,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -234,20 +231,18 @@ class HermesChatConnection internal constructor(
     private val pendingRequestMethods = ConcurrentHashMap<Long, String>()
     private val interactionLock = Any()
     private val pendingApprovals = HashMap<String, ArrayDeque<PendingApproval>>()
-    // DROP_OLDEST: a slow Main-thread collector (fold/unfold recomposition jank
-    // during a fast delta stream) must degrade to lost intermediate deltas, not a
-    // torn-down connection. Terminal events arrive last, so they are the least
-    // likely to be dropped, and resume reconciliation restores authoritative state.
-    private val eventChannel = Channel<HermesChatEvent>(
-        capacity = MAX_EVENT_BUFFER,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST,
-    )
+    // Fan-out instead of a single-consumer Channel: one socket can back several
+    // sessions, and a second session used to steal events from the first
+    // (receiveAsFlow allows exactly one collector). Each subscriber keeps its own
+    // DROP_OLDEST buffer, so a slow collector still loses intermediate deltas
+    // rather than tearing the connection down.
+    private val eventHub = ChatEventFanOut(capacity = MAX_EVENT_BUFFER)
     private val connectionJob = SupervisorJob(parentScope.coroutineContext[Job])
     private val connectionScope = CoroutineScope(parentScope.coroutineContext + connectionJob)
     private val readerJob: Job = connectionScope.launch { readLoop() }
     private val json = Json { ignoreUnknownKeys = true }
 
-    override val events: Flow<HermesChatEvent> = eventChannel.receiveAsFlow()
+    override val events: Flow<HermesChatEvent> = eventHub.events
 
     override suspend fun resume(
         durableSessionId: DurableSessionId,
@@ -767,7 +762,7 @@ class HermesChatConnection internal constructor(
         if (!markClosed()) return
         connectionJob.cancel()
         failPending(HermesChatTransportException("Hermes chat connection closed"))
-        eventChannel.close()
+        eventHub.close()
         runCatching { socket.close() }
     }
 
@@ -822,7 +817,7 @@ class HermesChatConnection internal constructor(
         } finally {
             markClosed()
             failPending(HermesChatTransportException("Hermes chat connection closed"))
-            eventChannel.close()
+            eventHub.close()
             runCatching { socket.close() }
         }
     }
@@ -885,7 +880,7 @@ class HermesChatConnection internal constructor(
                 val eventId = params.boundedRequired("relay_event_id", 512)
                     ?: params.boundedRequired("event_id", 512)
                     ?: params.longValue("seq")?.let { "$sessionId:$it" }
-                eventChannel.trySend(event.copy(eventId = eventId, historical = params.booleanValue("relay_replay") == true))
+                eventHub.publish(event.copy(eventId = eventId, historical = params.booleanValue("relay_replay") == true))
                 return
             }
         }
@@ -927,7 +922,7 @@ class HermesChatConnection internal constructor(
             }
             else -> Unit
         }
-        eventChannel.trySend(event)
+        eventHub.publish(event)
     }
 
     private fun ensureFrameSize(frame: String) {
