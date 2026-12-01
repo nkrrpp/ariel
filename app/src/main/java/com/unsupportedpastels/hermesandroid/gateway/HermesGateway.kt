@@ -99,6 +99,10 @@ data class ChatSessionSnapshot(
     val isStopping: Boolean = false,
     val isQueueSubmitting: Boolean = false,
     val queueAcknowledgementUncertain: Boolean = false,
+    /** Text of the prompt this client queued behind the running turn, if any. */
+    val queuedSubmissionText: String? = null,
+    /** Wall clock when [queuedSubmissionText] was accepted; the wait label counts from it. */
+    val queuedSubmissionAtMillis: Long = 0L,
     val error: String? = null,
     val notice: String? = null,
     val billingNotice: ChatBillingNotice? = null,

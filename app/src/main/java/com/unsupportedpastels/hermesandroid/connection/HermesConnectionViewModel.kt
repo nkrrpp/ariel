@@ -4554,6 +4554,8 @@ class HermesConnectionViewModel(
                             acceptedSubmissionCount = it.acceptedSubmissionCount + 1,
                             acceptedSubmissionText = text,
                             notice = outcome.notice,
+                            queuedSubmissionText = text,
+                            queuedSubmissionAtMillis = System.currentTimeMillis(),
                         )
                     }
                     queuedSubmissions.remove(queueKey)
@@ -5990,7 +5992,11 @@ class HermesConnectionViewModel(
                     is HermesChatEvent.MessageStart -> updateChat(durableSessionId) {
                         // A server-owned queued turn can start after the prior
                         // terminal event, without a new local send operation.
-                        it.applyTranscriptEvent(event).copy(isSending = true)
+                        it.applyTranscriptEvent(event).copy(
+                            isSending = true,
+                            queuedSubmissionText = null,
+                            queuedSubmissionAtMillis = 0L,
+                        )
                     }
                     is HermesChatEvent.MessageDelta,
                     is HermesChatEvent.ReasoningDelta,

@@ -116,6 +116,7 @@ import com.unsupportedpastels.hermesandroid.app.SessionSummary
 import com.unsupportedpastels.hermesandroid.app.isNoProjectBucket
 import com.unsupportedpastels.hermesandroid.app.validProjectWorkspacePath
 import com.unsupportedpastels.hermesandroid.attachment.AttachmentPolicy
+import com.unsupportedpastels.hermesandroid.attachment.clipboardImageUri
 import com.unsupportedpastels.hermesandroid.artifacts.ArtifactExtractor
 import com.unsupportedpastels.hermesandroid.voice.AutoSpeakEffect
 import com.unsupportedpastels.hermesandroid.voice.ComposerVoiceConversation
@@ -131,6 +132,7 @@ import com.unsupportedpastels.hermesandroid.connection.SlashCompletionState
 import com.unsupportedpastels.hermesandroid.gateway.ChatMessageRole
 import com.unsupportedpastels.hermesandroid.gateway.CacheSource
 import com.unsupportedpastels.hermesandroid.gateway.ChatConnectionPhase
+import com.unsupportedpastels.mercury.core.activity.ElapsedLabel
 import com.unsupportedpastels.hermesandroid.gateway.ChatSessionSnapshot
 import com.unsupportedpastels.hermesandroid.gateway.UnsupportedBlockingKind
 import com.unsupportedpastels.hermesandroid.gateway.SlashCompletionItem
@@ -718,6 +720,19 @@ internal fun SessionDetailScreen(
                         Text("Does not cancel or resend server work. Check the transcript before repeating the message.",
                             style = MaterialTheme.typography.bodySmall)
                     }
+            // A queued prompt has no progress signal of its own; the item carries how
+            // long it has been waiting so the wait never looks like a stuck send.
+            chat.queuedSubmissionText?.let {
+                val waited = ElapsedLabel.format(activityNow - chat.queuedSubmissionAtMillis)
+                Text(
+                    "Queued · $waited",
+                    color = MaterialTheme.colorScheme.tertiary,
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.semantics {
+                        contentDescription = "Queued message, waiting $waited"
+                    },
+                )
+            }
             chat.notice?.let { notice ->
                 Text(
                     notice,
@@ -944,6 +959,27 @@ internal fun SessionDetailScreen(
                                 onClick = {
                                     attachmentMenuOpen = false
                                     showHostFiles = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Clipboard image") },
+                                onClick = {
+                                    attachmentMenuOpen = false
+                                    attachmentError = null
+                                    val uri = clipboardImageUri(context)
+                                    if (uri == null) {
+                                        attachmentError = "No image in the clipboard"
+                                    } else {
+                                        runCatching { resolvePickedAttachment(context, uri) }
+                                            .onSuccess { picked ->
+                                                attachmentError = onAddAttachments(listOf(picked))
+                                                    .takeIf { it.isNotEmpty() }
+                                                    ?.joinToString("\n")
+                                            }
+                                            .onFailure {
+                                                attachmentError = it.message ?: "Could not read the clipboard image"
+                                            }
+                                    }
                                 },
                             )
                         }
