@@ -21,7 +21,8 @@ class ActivityLinePolicyTest {
         input = input.copy(isStopping = false)
         expect(ActivityLineKind.ConnectionLost, "Connection lost", false)
         input = input.copy(connectionLost = false)
-        expect(ActivityLineKind.Connecting, "Connecting", false)
+        // A cold attach stays silent: showing "Connecting" reads as a reconnect.
+        expect(ActivityLineKind.Hidden, "", false)
         input = input.copy(connectionPhase = "reconnecting")
         expect(ActivityLineKind.Reconnecting, "Reconnecting", false)
         input = input.copy(connectionPhase = "submitting", pendingSubmission = false)

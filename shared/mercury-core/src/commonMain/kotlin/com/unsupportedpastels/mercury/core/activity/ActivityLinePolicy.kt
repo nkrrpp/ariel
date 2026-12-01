@@ -35,7 +35,11 @@ object ActivityLinePolicy {
             awaitingUser -> ActivityLineState(ActivityLineKind.NeedsYou, "Needs you", false, false)
             isStopping -> ActivityLineState(ActivityLineKind.Stopping, "Stopping", isSending && !connectionLost && connectionPhase == "idle", false)
             connectionLost -> ActivityLineState(ActivityLineKind.ConnectionLost, "Connection lost", false, false)
-            connectionPhase == "connecting" -> ActivityLineState(ActivityLineKind.Connecting, "Connecting", false, false)
+            // A cold attach (waking host, first socket after idle) is not something
+            // the user can act on, and painting "Connecting" on frame one makes every
+            // session open look like a reconnect. Stay silent until it fails or the
+            // turn actually starts; ConnectionLost/NeedsYou still speak up.
+            connectionPhase == "connecting" -> ActivityLineState(ActivityLineKind.Hidden, "", false, false)
             connectionPhase == "reconnecting" -> ActivityLineState(ActivityLineKind.Reconnecting, "Reconnecting", false, false)
             connectionPhase == "submitting" || pendingSubmission -> ActivityLineState(ActivityLineKind.Sending, "Sending", isSending, false)
             isSending -> ActivityLineState(ActivityLineKind.Working, workingLabel(input), true, true)
