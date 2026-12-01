@@ -19,12 +19,34 @@ import com.unsupportedpastels.hermesandroid.gateway.ModelCapabilities
 import com.unsupportedpastels.mercury.core.connection.ConnectionTransition
 import kotlinx.coroutines.flow.StateFlow
 
+/**
+ * One measured submission: [tapAtMillis] is when the user pressed send, and each
+ * span is the wall time of that phase. `open` is a live runtime being created or
+ * resumed, `files` is attachment staging, `ack` is `prompt.submit` + its answer.
+ */
+data class SendTiming(
+    val tapAtMillis: Long,
+    val openMillis: Long,
+    val filesMillis: Long,
+    val ackMillis: Long,
+) {
+    val totalMillis: Long get() = openMillis + filesMillis + ackMillis
+
+    /** "1.8s (open 1.2s · files 0.4s · submit 0.2s)" — seconds with one decimal. */
+    fun describe(): String {
+        fun seconds(millis: Long) = "${(millis / 100) / 10}.${(millis / 100) % 10}s"
+        return "${seconds(totalMillis)} (open ${seconds(openMillis)} · " +
+            "files ${seconds(filesMillis)} · submit ${seconds(ackMillis)})"
+    }
+}
+
 @JvmInline
 value class RuntimeSessionId(val value: String) {
     init {
         require(value.isNotBlank()) { "Runtime session ID must not be blank" }
     }
 }
+
 
 enum class ConnectionState {
     Disconnected,
@@ -171,6 +193,12 @@ data class HermesGatewaySnapshot(
      * reconnects name a transport one) instead of only its present state.
      */
     val connectionTransitions: List<ConnectionTransition> = emptyList(),
+    /**
+     * How long the last few submissions took, split by phase. "Sending" covers real
+     * work — opening a runtime, uploading files, waiting for the ack — and a slow link
+     * is only diagnosable if the phase is named instead of guessed.
+     */
+    val sendTimings: List<SendTiming> = emptyList(),
     val durableSessions: List<SessionSummary> = emptyList(),
     val recentSessions: RecentSessionsState = RecentSessionsState(),
     val sessionMetadataSource: CacheSource = CacheSource.Live,

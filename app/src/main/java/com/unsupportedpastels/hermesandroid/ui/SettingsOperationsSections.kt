@@ -117,6 +117,18 @@ internal fun SystemSettingsSection(
         HorizontalDivider()
         Text("App", style = MaterialTheme.typography.titleMedium)
         SystemRow("Version", operations.appVersion.ifBlank { "unknown" })
+        // Where a "Sending" wait actually went: opening the runtime, uploading files, or
+        // waiting for the host's acknowledgement.
+        snapshot.sendTimings.firstOrNull()?.let { last ->
+            SystemRow("Last send", last.describe())
+            snapshot.sendTimings.drop(1).take(2).forEach { earlier ->
+                Text(
+                    earlier.describe(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         ForkUpdateItem()
 
         HorizontalDivider()

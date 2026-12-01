@@ -110,6 +110,7 @@ import com.unsupportedpastels.mercury.core.slash.SlashCommandPolicy
 import com.unsupportedpastels.mercury.core.slash.SlashInvocation
 import com.unsupportedpastels.hermesandroid.gateway.CommandDispatch
 import com.unsupportedpastels.hermesandroid.gateway.CommandDispatchType
+import com.unsupportedpastels.hermesandroid.gateway.SendTiming
 import com.unsupportedpastels.hermesandroid.gateway.UnsupportedBlockingKind
 import com.unsupportedpastels.hermesandroid.gateway.canonicalReasoningEffort
 import com.unsupportedpastels.hermesandroid.connection.ServerOrigin
@@ -226,6 +227,8 @@ class HermesConnectionViewModel(
     private val deferredSends = mutableMapOf<DurableSessionId, ArrayDeque<DeferredComposerSend>>()
     /** Sessions whose deferred submission is already being started, so it fires once. */
     private val flushingDeferred = mutableSetOf<DurableSessionId>()
+    /** Newest-first send timings, so a slow "Sending" can be attributed to a phase. */
+    private val sendTimings = ArrayDeque<SendTiming>()
 
     private class DeferredComposerSend(
         val text: String,
@@ -3494,6 +3497,28 @@ class HermesConnectionViewModel(
         )
     }
 
+    /**
+     * Keeps the last few submissions' phase timings. "Sending" is honest about how long
+     * it took, which is how a slow runtime open is told apart from a slow upload.
+     */
+    private fun recordSendTiming(
+        tapAtMillis: Long,
+        openMillis: Long,
+        filesMillis: Long,
+        ackMillis: Long,
+    ) {
+        sendTimings.addFirst(
+            SendTiming(
+                tapAtMillis = tapAtMillis,
+                openMillis = openMillis.coerceAtLeast(0),
+                filesMillis = filesMillis.coerceAtLeast(0),
+                ackMillis = ackMillis.coerceAtLeast(0),
+            ),
+        )
+        while (sendTimings.size > 5) sendTimings.removeLast()
+        mutableSnapshots.value = mutableSnapshots.value.copy(sendTimings = sendTimings.toList())
+    }
+
     /** Adds an explicit unscoped local "New chat" draft to Home. */
     fun createNewSession(title: String = "New chat"): DurableSessionId {
         val draftId = DurableSessionId("draft-${++draftCounter}")
@@ -4122,6 +4147,8 @@ class HermesConnectionViewModel(
         rawText: String,
         interrupted: Boolean = false,
     ): Job {
+        // Tap time is the baseline for the send timing recorded once the host answers.
+        val tapAtMillis = System.currentTimeMillis()
         pinChatProfile(durableSessionId)
         if (mutableSnapshots.value.chatSessions[durableSessionId]?.connectionPhase?.let {
                 it == ChatConnectionPhase.Connecting || it == ChatConnectionPhase.Submitting
@@ -4219,6 +4246,7 @@ class HermesConnectionViewModel(
                     durableSessionId = durableSessionId,
                 )
                 val runtimeId = checkNotNull(liveControllers[durableSessionId]?.runtimeSessionId)
+                val sessionOpenedAt = System.currentTimeMillis()
                 if (!isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration)) return@launch
                 // Background-process rows are optional activity metadata, and this RPC used to be
                 // awaited here — one full round trip, up to 5 s behind its own timeout, on a link
@@ -4272,6 +4300,7 @@ class HermesConnectionViewModel(
                 currentCoroutineContext().ensureActive()
                 if (!isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration)) return@launch
                 var submittedText = text
+                var stagedAt = sessionOpenedAt
                 if (pendingAttachments.isNotEmpty()) {
                     try {
                         val staged = AttachmentStager(session, runtimeId, attachmentReader)
@@ -4281,6 +4310,7 @@ class HermesConnectionViewModel(
                             fileRefs = staged.refTexts,
                             attachedNames = staged.names,
                         )
+                        stagedAt = System.currentTimeMillis()
                     } catch (cancelled: CancellationException) {
                         dropOptimisticBubble()
                         throw cancelled
@@ -4312,6 +4342,12 @@ class HermesConnectionViewModel(
                 )
                 if (resolution !is PromptSubmissionLifecycle.Resolution.Accepted) return@launch
                 accepted = true
+                recordSendTiming(
+                    tapAtMillis = tapAtMillis,
+                    openMillis = sessionOpenedAt - tapAtMillis,
+                    filesMillis = stagedAt - sessionOpenedAt,
+                    ackMillis = System.currentTimeMillis() - stagedAt,
+                )
                 if (!isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration)) return@launch
                 clearAttachments(durableSessionId, resolution.attachmentIds.toSet())
                 if (!resolution.terminalAlreadyObserved) {
