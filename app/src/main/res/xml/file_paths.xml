@@ -3,4 +3,7 @@
     <cache-path
         name="shared_artifacts"
         path="shared-artifacts/" />
+    <cache-path
+        name="fork_update"
+        path="fork-update/" />
 </paths>

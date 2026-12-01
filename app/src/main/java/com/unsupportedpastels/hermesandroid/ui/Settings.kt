@@ -662,6 +662,10 @@ internal fun ServerSettingsScreen(
                         }
                     }
                 }
+                if (SettingsSection.Connection in visibleSections) {
+                    HorizontalDivider()
+                    ForkUpdateItem()
+                }
                 if (snapshot.authenticationState == AuthenticationState.Authenticated) {
                     val scopedModelOptions = snapshot.defaultModelOptions
                         ?.takeIf { it.profile == snapshot.selectedProfile }

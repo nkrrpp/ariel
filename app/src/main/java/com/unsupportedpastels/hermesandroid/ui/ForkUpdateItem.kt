@@ -1,0 +1,99 @@
+package com.unsupportedpastels.hermesandroid.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.unsupportedpastels.hermesandroid.update.ForkUpdate
+import com.unsupportedpastels.hermesandroid.update.ForkUpdater
+import java.io.File
+import kotlinx.coroutines.launch
+
+private sealed interface ForkUpdateState {
+    data object Idle : ForkUpdateState
+    data object Checking : ForkUpdateState
+    data object UpToDate : ForkUpdateState
+    data class Available(val update: ForkUpdate) : ForkUpdateState
+    data class Downloading(val percent: Int) : ForkUpdateState
+    data class Ready(val update: ForkUpdate, val apk: File) : ForkUpdateState
+    data class Failed(val message: String) : ForkUpdateState
+}
+
+/**
+ * Settings row for the fork's self update. Waterfall: check the dist manifest,
+ * then download and hand the APK to the system installer.
+ */
+@Composable
+internal fun ForkUpdateItem(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val updater = remember { ForkUpdater() }
+    var state by remember { mutableStateOf<ForkUpdateState>(ForkUpdateState.Idle) }
+    val busy = state is ForkUpdateState.Checking || state is ForkUpdateState.Downloading
+
+    fun check() {
+        state = ForkUpdateState.Checking
+        scope.launch {
+            val current = ForkUpdater.installedVersionCode(context)
+            val update = updater.check(current)
+            state = if (update == null) ForkUpdateState.UpToDate else ForkUpdateState.Available(update)
+        }
+    }
+
+    fun download(update: ForkUpdate) {
+        state = ForkUpdateState.Downloading(0)
+        scope.launch {
+            val apk = runCatching {
+                updater.download(update, File(ForkUpdater.updateDir(context), update.file)) { progress ->
+                    state = ForkUpdateState.Downloading((progress * 100).toInt())
+                }
+            }.getOrElse { error ->
+                state = ForkUpdateState.Failed(error.message ?: "다운로드 실패")
+                return@launch
+            }
+            state = ForkUpdateState.Ready(update, apk)
+            runCatching { updater.install(context, apk) }
+                .onFailure { state = ForkUpdateState.Failed(it.message ?: "설치 화면을 열 수 없습니다") }
+        }
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text("Fork update", style = MaterialTheme.typography.titleMedium)
+        Text(
+            when (val current = state) {
+                ForkUpdateState.Idle -> "최신 fork 빌드로 바로 업데이트"
+                ForkUpdateState.Checking -> "확인 중…"
+                ForkUpdateState.UpToDate -> "이미 최신 빌드입니다"
+                is ForkUpdateState.Available -> "새 빌드 ${current.update.versionName} (${current.update.commit ?: "latest"})"
+                is ForkUpdateState.Downloading -> "다운로드 ${current.percent}%"
+                is ForkUpdateState.Ready -> "내려받음 — 설치 화면에서 계속하세요"
+                is ForkUpdateState.Failed -> current.message
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { check() }, enabled = !busy) { Text("업데이트 확인") }
+            val update = (state as? ForkUpdateState.Available)?.update
+            if (update != null) {
+                TextButton(onClick = { download(update) }, enabled = !busy) { Text("다운로드 및 설치") }
+            }
+        }
+    }
+}
