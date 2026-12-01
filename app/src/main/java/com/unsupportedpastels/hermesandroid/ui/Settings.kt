@@ -664,6 +664,8 @@ internal fun ServerSettingsScreen(
                 }
                 if (SettingsSection.Connection in visibleSections) {
                     HorizontalDivider()
+                    ComposerSendModeItem()
+                    HorizontalDivider()
                     ForkUpdateItem()
                 }
                 if (snapshot.authenticationState == AuthenticationState.Authenticated) {
