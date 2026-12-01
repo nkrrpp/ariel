@@ -2928,7 +2928,18 @@ class HermesConnectionViewModel(
     }
 
     fun signIn(openBrowser: suspend (String) -> Unit): Job {
-        signInJob?.cancel()
+        // An in-flight sign-in owns the browser trip. Cancelling it here and returning was exactly
+        // how one login became two: the auto hand-off started the flow, the user tapped the button
+        // that was still on screen, the first flow was killed mid-callback and the retry opened a
+        // second browser round trip.
+        signInJob?.let { existing ->
+            if (existing.isActive &&
+                mutableSnapshots.value.authenticationState == AuthenticationState.SigningIn
+            ) {
+                return existing
+            }
+            existing.cancel()
+        }
         val job = viewModelScope.launch {
             val serverOrigin = activeOrigin ?: return@launch
             val currentGeneration = generation
