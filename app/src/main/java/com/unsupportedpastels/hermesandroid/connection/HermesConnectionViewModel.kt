@@ -3655,7 +3655,7 @@ class HermesConnectionViewModel(
                 // that is a phone on a public origin rather than a loopback. The composer then
                 // looked dead until it returned. Fire it alongside the send instead: the rows
                 // paint when they arrive, and the bubble is never hostage to them.
-                launch {
+                viewModelScope.launch {
                     loadProcessRowsIfCurrent(
                         durableSessionId = durableSessionId,
                         session = session,

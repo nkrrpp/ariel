@@ -21,7 +21,7 @@ class TranscriptEngineAdapterTest {
             ),
         )
         snapshot = snapshot.applyTranscriptEvent(HermesChatEvent.MessageStart(runtime, null))
-        snapshot = snapshot.applyTranscriptEvent(HermesChatEvent.MessageDelta(runtime, "first"))
+        snapshot = snapshot.applyTranscriptEvent(HermesChatEvent.MessageDelta(runtime, "interim"))
         snapshot = snapshot.applyTranscriptEvent(
             HermesChatEvent.MessageInterim(runtime, "interim", alreadyStreamed = true),
         )

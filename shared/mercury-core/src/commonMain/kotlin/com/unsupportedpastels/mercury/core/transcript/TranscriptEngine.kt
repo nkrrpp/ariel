@@ -20,8 +20,9 @@ package com.unsupportedpastels.mercury.core.transcript
  *   blocked on.
  * - Reasoning deltas land on the last incomplete assistant row (or open a
  *   fresh reasoning-only row); reasoning text survives completion.
- * - Interim commentary seals the current streaming segment as completed;
- *   `alreadyStreamed` carries no extra reducer behavior.
+ * - Interim commentary seals the current streaming segment as completed. It is the server's own
+ *   segment, so its text is appended to what was streamed rather than replacing it;
+ *   `alreadyStreamed` means the text is already on screen and only the seal applies.
  * - Tool activity rows are bounded: at most 50 rows, ids/names at 256 chars,
  *   context/summary at 4096 chars.
  * - MessageComplete and Error finalize every running tool row and clear the
@@ -198,7 +199,23 @@ object TranscriptEngine {
             } else {
                 val last = state.lastOpenAssistantIndex()
                 if (last != null) {
-                    state.updateRow(last) { it.copy(text = event.text, completed = true) }
+                    state.updateRow(last) { row ->
+                        // The server publishes interim commentary as its OWN segment
+                        // (acp_adapter/gateway_server.py closes the segment first), never as a
+                        // replacement for what was already streamed. Overwriting here silently ate
+                        // the previous sentence — the row a viewer was reading changed under them.
+                        // Keep the earlier text and append the segment; when the text is already on
+                        // screen (streamed deltas, or an identical repeat) only seal it.
+                        val current = row.text.trimEnd()
+                        val interim = event.text.trim()
+                        val alreadyOnScreen = event.alreadyStreamed || current == interim
+                        val text = when {
+                            alreadyOnScreen -> row.text
+                            current.isEmpty() -> event.text
+                            else -> current + "\n\n" + event.text
+                        }
+                        row.copy(text = text, completed = true)
+                    }
                 } else {
                     state.appendRow(role = "assistant", text = event.text, completed = true)
                 }

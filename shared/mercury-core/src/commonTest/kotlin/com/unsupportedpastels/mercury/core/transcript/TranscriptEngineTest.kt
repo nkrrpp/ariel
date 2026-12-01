@@ -138,15 +138,28 @@ class TranscriptEngineTest {
     fun interimSealsSegmentAndNextDeltaOpensFreshRow() {
         val state = reduce(
             ChatEvent.MessageStart(sid, null),
-            ChatEvent.MessageDelta(sid, "will be replaced"),
+            ChatEvent.MessageDelta(sid, "first sentence"),
             ChatEvent.MessageInterim(sid, "interim note", alreadyStreamed = false),
             ChatEvent.MessageDelta(sid, "fresh"),
         )
         assertEquals(2, state.rows.size)
-        assertEquals("interim note", state.rows[0].text)
+        // The streamed sentence survives: interim is its own segment, not a replacement.
+        assertEquals("first sentence\n\ninterim note", state.rows[0].text)
         assertTrue(state.rows[0].completed)
         assertEquals("fresh", state.rows[1].text)
         assertFalse(state.rows[1].completed)
+    }
+
+    @Test
+    fun interimAlreadyStreamedOnlySealsAndNeverDuplicates() {
+        val state = reduce(
+            ChatEvent.MessageStart(sid, null),
+            ChatEvent.MessageDelta(sid, "Checking the config…"),
+            ChatEvent.MessageInterim(sid, "Checking the config…", alreadyStreamed = true),
+        )
+        assertEquals(1, state.rows.size)
+        assertEquals("Checking the config…", state.rows[0].text)
+        assertTrue(state.rows[0].completed)
     }
 
     @Test

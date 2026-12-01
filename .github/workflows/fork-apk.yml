@@ -31,6 +31,10 @@ jobs:
       - name: Build the debug APK
         run: ./gradlew :app:assembleDebug -x test -x lint --console=plain
 
+      - name: Run the unit tests
+        run: >-
+          ./gradlew testDebugUnitTest :shared:mercury-core:check --console=plain
+
       - name: Name the APK
         run: |
           mkdir -p out
