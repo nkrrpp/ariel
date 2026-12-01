@@ -13,7 +13,7 @@ object InternalCompletionNotice {
 
     fun isNotice(role: String, text: String, displayKind: String?): Boolean {
         if (role.lowercase() != "user") return false
-        if (!displayKind.isNullOrEmpty()) return displayKind == "async_delegation_complete"
+        if (!displayKind.isNullOrEmpty()) return displayKind in NOTICE_KINDS
         if (processHeader.containsMatchIn(text) && text.endsWith("]")) {
             val body = text.substringAfter('\n')
             val command = if (body.startsWith("Started by subagent sa-")) {
@@ -32,6 +32,13 @@ object InternalCompletionNotice {
         }
         return false
     }
+
+    /**
+     * Kinds the host stamps on a row it generated itself. `process_complete` is the one a finished
+     * background process carries; without it those rows read as a user message and the app showed
+     * the raw "[IMPORTANT: Background process proc_… completed normally …]" text as a chat bubble.
+     */
+    private val NOTICE_KINDS = setOf("async_delegation_complete", "process_complete")
 
     private val processHeader = Regex(
         """^\[IMPORTANT: Background process proc_[A-Za-z0-9]+ (?:completed normally|exited|failed to start|marked lost because the process backend disappeared|terminated by [^\n]+) \(exit code (?:-?\d+|\?)(?:, SIGTERM)?\)\.\n"""

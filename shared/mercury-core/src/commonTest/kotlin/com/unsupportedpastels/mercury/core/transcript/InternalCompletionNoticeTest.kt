@@ -16,6 +16,9 @@ class InternalCompletionNoticeTest {
         assertTrue(foldTranscriptTurns(reconciled.rows, false).single() is FoldedTranscriptEntry.TurnActivity)
         assertFalse(InternalCompletionNotice.isNotice("assistant", process, "async_delegation_complete"))
         assertFalse(InternalCompletionNotice.isNotice("user", process, "future_other_kind"))
+        // The host stamps finished background processes with its own kind; the app showed those
+        // rows as ordinary user messages (raw "[IMPORTANT: Background process …]" bubbles).
+        assertTrue(InternalCompletionNotice.isNotice("user", "proc done", "process_complete"))
     }
 
     @Test fun processTerminalVariantsAndDelegatedAttributionAreRecognized() {
