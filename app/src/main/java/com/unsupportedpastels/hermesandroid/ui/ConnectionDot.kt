@@ -1,0 +1,122 @@
+package com.unsupportedpastels.hermesandroid.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.unsupportedpastels.hermesandroid.gateway.AuthenticationState
+import com.unsupportedpastels.hermesandroid.gateway.ConnectionState
+import com.unsupportedpastels.mercury.core.connection.ConnectionDotPolicy
+import com.unsupportedpastels.mercury.core.connection.ConnectionDotState
+
+/** Maps the transport enums onto the transport-free dot policy. */
+internal fun connectionDotState(
+    connection: ConnectionState,
+    authentication: AuthenticationState,
+): ConnectionDotState = ConnectionDotPolicy.classify(
+    connection = when (connection) {
+        ConnectionState.Connected -> "connected"
+        ConnectionState.Connecting -> "connecting"
+        ConnectionState.Recovering -> "recovering"
+        ConnectionState.Disconnected -> "disconnected"
+    },
+    authentication = if (authentication == AuthenticationState.SignInRequired) "sign_in_required" else "ok",
+)
+
+/** Colour and label for one dot state; the dot is the only always-visible status. */
+internal fun connectionDotColor(state: ConnectionDotState): Color = when (state) {
+    ConnectionDotState.Connected -> Color(0xFF6B7280)
+    ConnectionDotState.Reconnecting -> Color(0xFFD9A521)
+    ConnectionDotState.Disconnected -> Color(0xFFDC2626)
+    ConnectionDotState.SignInRequired -> Color(0xFFEA580C)
+}
+
+internal fun connectionDotLabel(state: ConnectionDotState): String = when (state) {
+    ConnectionDotState.Connected -> "Connected"
+    ConnectionDotState.Reconnecting -> "Reconnecting"
+    ConnectionDotState.Disconnected -> "Disconnected"
+    ConnectionDotState.SignInRequired -> "Sign in required"
+}
+
+/**
+ * Connection status as a single dot in the top bar, identical on Home and in a
+ * session. Activity/steps stay in the composer line; this dot answers only "can we
+ * reach the host right now", and tapping it opens the details.
+ */
+@Composable
+internal fun ConnectionDot(
+    state: ConnectionDotState,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val label = connectionDotLabel(state)
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = "Connection: $label" },
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .background(connectionDotColor(state), CircleShape)
+                .semantics { contentDescription = label },
+        )
+    }
+}
+
+/**
+ * What the dot means right now: server, version, credential state, and the one
+ * action worth offering (retry). Full diagnostics live in Settings → System.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ConnectionStatusSheet(
+    state: ConnectionDotState,
+    server: String?,
+    serverVersion: String?,
+    authentication: String?,
+    connectionError: String?,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(connectionDotLabel(state), style = MaterialTheme.typography.titleMedium)
+            server?.takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            serverVersion?.takeIf(String::isNotBlank)?.let {
+                Text("Hermes $it", style = MaterialTheme.typography.bodySmall)
+            }
+            authentication?.takeIf(String::isNotBlank)?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall)
+            }
+            connectionError?.takeIf(String::isNotBlank)?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+            TextButton(onClick = onRetry) { Text("Retry connection") }
+        }
+    }
+}

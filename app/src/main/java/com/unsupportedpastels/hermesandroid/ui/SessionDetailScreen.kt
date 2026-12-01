@@ -230,6 +230,9 @@ internal fun SessionDetailScreen(
     onBranchSession: (Int?, String?) -> Unit,
     showBack: Boolean,
     onBack: () -> Unit,
+    connectionState: com.unsupportedpastels.mercury.core.connection.ConnectionDotState =
+        com.unsupportedpastels.mercury.core.connection.ConnectionDotState.Connected,
+    onConnectionClick: () -> Unit = {},
     onLoadManagedImage: suspend (String) -> Result<ByteArray>,
     onLoadManagedVideo: (suspend (String) -> Result<ManagedVideoMedia>)? = null,
     onPeekManagedVideo: (suspend (String) -> ManagedVideoMedia?)? = null,
@@ -454,6 +457,9 @@ internal fun SessionDetailScreen(
                             Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null)
                         }
                     }
+                },
+                actions = {
+                    ConnectionDot(state = connectionState, onClick = onConnectionClick)
                 },
             )
         },

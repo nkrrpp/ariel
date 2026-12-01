@@ -663,6 +663,28 @@ fun HermesApp(
                     operations = operations,
                 )
             }
+            var connectionSheetOpen by remember { mutableStateOf(false) }
+            val dotState = connectionDotState(snapshot.connectionState, snapshot.authenticationState)
+            if (connectionSheetOpen) {
+                ConnectionStatusSheet(
+                    state = dotState,
+                    server = serverOrigin?.value,
+                    serverVersion = snapshot.serverVersion,
+                    authentication = when (snapshot.authenticationState) {
+                        AuthenticationState.Authenticated -> "Signed in"
+                        AuthenticationState.SignInRequired -> "Sign in required"
+                        AuthenticationState.SigningIn -> "Signing in"
+                        AuthenticationState.NotRequired -> "No sign-in needed"
+                        AuthenticationState.Unknown -> null
+                    },
+                    connectionError = snapshot.connectionError,
+                    onRetry = {
+                        connectionSheetOpen = false
+                        onRetryConnection()
+                    },
+                    onDismiss = { connectionSheetOpen = false },
+                )
+            }
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -803,6 +825,8 @@ fun HermesApp(
                     SessionDetailScreen(
                         session = session,
                         chat = chat,
+                        connectionState = dotState,
+                        onConnectionClick = { connectionSheetOpen = true },
                         readAloud = readAloud,
                         voiceConversation = voiceConversation,
                         // Voice turns are attachment-free and skip staged host
