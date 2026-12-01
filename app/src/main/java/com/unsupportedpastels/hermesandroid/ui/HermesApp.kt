@@ -773,7 +773,13 @@ fun HermesApp(
             ) { route ->
                 val session = sessions.firstOrNull { it.id == route.durableSessionId }
                 if (session == null) {
-                    MissingSessionScreen()
+                    MissingSessionScreen(
+                        onBack = navigateBack,
+                        onStartNewChat = {
+                            val newSessionId = onCreateSession()
+                            if (newSessionId != null) navigateToSession(newSessionId)
+                        },
+                    )
                 } else {
                     val draftKey = "$connectionScopeKey\u0000${session.id.value}"
                     val referenceKey = "$hostReferenceScopeKey\u0000${session.id.value}"
