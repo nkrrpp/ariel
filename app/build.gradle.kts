@@ -37,6 +37,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Installs next to the official app (com.unsupportedpastels.hermesandroid.fork)
+            // so one phone can run both and compare them side by side.
+            applicationIdSuffix = ".fork"
+            versionNameSuffix = "-fork"
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

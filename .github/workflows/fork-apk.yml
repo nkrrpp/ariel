@@ -1,0 +1,46 @@
+name: Fork APK
+
+# Builds an installable debug APK from this fork. The debug variant carries the
+# ".fork" application-id suffix, so it installs next to the official Mercury app
+# and both can be compared on the same phone.
+on:
+  workflow_dispatch:
+  push:
+    branches: [fork-*]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Assemble the fork APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK 17 and Gradle
+        uses: ./.github/actions/setup-android
+
+      - name: Build the debug APK
+        run: ./gradlew :app:assembleDebug -x test -x lint --console=plain
+
+      - name: Name the APK
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/debug/*.apk "out/mercury-fork-${GITHUB_SHA::7}.apk"
+          ls -lh out
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mercury-fork-apk
+          path: out/*.apk
+          if-no-files-found: error
+          retention-days: 14

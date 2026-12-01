@@ -3650,14 +3650,21 @@ class HermesConnectionViewModel(
                 )
                 val runtimeId = checkNotNull(liveControllers[durableSessionId]?.runtimeSessionId)
                 if (!isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration)) return@launch
-                loadProcessRowsIfCurrent(
-                    durableSessionId = durableSessionId,
-                    session = session,
-                    runtimeSessionId = runtimeId,
-                    origin = origin,
-                    originGeneration = originGeneration,
-                    operationGeneration = operationGeneration,
-                )
+                // Background-process rows are optional activity metadata, and this RPC used to be
+                // awaited here — one full round trip, up to 5 s behind its own timeout, on a link
+                // that is a phone on a public origin rather than a loopback. The composer then
+                // looked dead until it returned. Fire it alongside the send instead: the rows
+                // paint when they arrive, and the bubble is never hostage to them.
+                launch {
+                    loadProcessRowsIfCurrent(
+                        durableSessionId = durableSessionId,
+                        session = session,
+                        runtimeSessionId = runtimeId,
+                        origin = origin,
+                        originGeneration = originGeneration,
+                        operationGeneration = operationGeneration,
+                    )
+                }
 
                 currentCoroutineContext().ensureActive()
                 if (!isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration)) return@launch
