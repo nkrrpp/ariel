@@ -2949,7 +2949,8 @@ class HermesAppTest {
         // Hub shows a concise list of sections, not the full form.
         composeRule.onNodeWithContentDescription("Open Servers settings").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Open Model settings").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Open Offline settings").assertIsDisplayed()
+        // Offline sits in the Data group at the bottom of a now longer hub; presence is the point.
+        composeRule.onNodeWithContentDescription("Open Offline settings").assertExists()
 
         composeRule.onNodeWithContentDescription("Open Model settings").performClick()
         composeRule.onNodeWithText("Default model for new chats").assertIsDisplayed()
