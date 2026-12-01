@@ -145,7 +145,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
@@ -3488,22 +3490,77 @@ class HermesConnectionViewModel(
                 var accessToken: String? = null
                 var messages: List<ChatMessage>? = null
                 var retriedAfterUnauthorized = false
-                if (relayTarget != null) {
-                    accessToken = ""
-                    messages = loadTranscriptWithProgress(origin, originGeneration, "", durableSessionId, profile)
-                }
-                while (messages == null && relayTarget == null) {
+                var session: HermesChatSession? = null
+                while (messages == null) {
                     try {
-                        accessToken = accessTokenForRequest(origin, originGeneration)
+                        accessToken = if (relayTarget != null) {
+                            ""
+                        } else {
+                            accessTokenForRequest(origin, originGeneration)
+                        }
                         if (!isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration)) return@launch
-                        messages = loadTranscriptWithProgress(
-                            origin, originGeneration, accessToken, durableSessionId, profile,
-                        )
-                        if (
-                            !isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration) ||
-                            profileGeneration != expectedProfileGeneration ||
-                            mutableSnapshots.value.selectedProfile != selectedProfile
-                        ) return@launch
+                        // Transcript fetch and channel open are independent round trips. Opening
+                        // them together keeps the first paint waiting on one, not on both.
+                        val openLiveSession = mutableSnapshots.value.authenticationState ==
+                            AuthenticationState.Authenticated &&
+                            (relayTarget != null && relaySessionFactory != null || chatConnector != null)
+                        var liveFailure: Exception? = null
+                        coroutineScope {
+                            val liveSession = if (openLiveSession) {
+                                async {
+                                    try {
+                                        ensureLiveSession(
+                                            origin = origin,
+                                            originGeneration = originGeneration,
+                                            operationGeneration = operationGeneration,
+                                            accessToken = accessToken.orEmpty(),
+                                            durableSessionId = durableSessionId,
+                                            // Keep the channel open while this session is the one on screen:
+                                            // closing it made the next send pay ticket + dial + resume again.
+                                            closeWhenIdle = false,
+                                        )
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (error: Exception) {
+                                        // Held until the transcript is on screen: a channel failure
+                                        // must not erase messages that already loaded.
+                                        liveFailure = error
+                                        null
+                                    }
+                                }
+                            } else {
+                                null
+                            }
+                            val transcript = loadTranscriptWithProgress(
+                                origin, originGeneration, accessToken.orEmpty(), durableSessionId, profile,
+                            )
+                            if (
+                                !isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration) ||
+                                profileGeneration != expectedProfileGeneration ||
+                                mutableSnapshots.value.selectedProfile != selectedProfile
+                            ) {
+                                liveSession?.cancel()
+                                return@launch
+                            }
+                            messages = transcript
+                            updateChat(durableSessionId) {
+                                it.copy(
+                                    messages = transcript,
+                                    isLoading = false,
+                                    error = null,
+                                    connectionPhase = ChatConnectionPhase.Idle,
+                                    transcriptSource = CacheSource.Live,
+                                )
+                            }
+                            if (relayTarget == null) {
+                                cachedSummary(durableSessionId)?.let { summary ->
+                                    persistCachedTranscript(origin, profile, summary, transcript, originGeneration)
+                                }
+                            }
+                            // A channel failure must not hide the transcript that already landed.
+                            session = liveSession?.await()
+                        }
+                        liveFailure?.let { throw it }
                     } catch (unauthorized: HermesUnauthorizedException) {
                         if (retriedAfterUnauthorized) throw unauthorized
                         retriedAfterUnauthorized = true
@@ -3518,46 +3575,17 @@ class HermesConnectionViewModel(
                         originGeneration = generation
                     }
                 }
-                val loadedMessages = checkNotNull(messages)
-                updateChat(durableSessionId) {
-                    it.copy(
-                        messages = loadedMessages,
-                        isLoading = false,
-                        error = null,
-                        connectionPhase = ChatConnectionPhase.Idle,
-                        transcriptSource = CacheSource.Live,
-                    )
-                }
-                if (relayTarget == null) {
-                    cachedSummary(durableSessionId)?.let { summary ->
-                        persistCachedTranscript(origin, profile, summary, loadedMessages, originGeneration)
-                    }
-                }
-                if (
-                    accessToken != null &&
-                    (chatConnector != null || (relayTarget != null && relaySessionFactory != null)) &&
-                    mutableSnapshots.value.authenticationState == AuthenticationState.Authenticated
-                ) {
-                    ensureLiveSession(
-                        origin = origin,
-                        originGeneration = originGeneration,
-                        operationGeneration = operationGeneration,
-                        accessToken = accessToken,
-                        durableSessionId = durableSessionId,
-                        // Keep the channel open while this session is the one on screen: closing it
-                        // made the next send pay ticket + dial + resume again.
-                        closeWhenIdle = false,
-                    ).let { session ->
-                        liveControllers[durableSessionId]?.let { controller ->
-                            loadProcessRowsIfCurrent(
-                                durableSessionId = durableSessionId,
-                                session = session,
-                                runtimeSessionId = controller.runtimeSessionId,
-                                origin = origin,
-                                originGeneration = originGeneration,
-                                operationGeneration = operationGeneration,
-                            )
-                        }
+                val openedSession = session
+                if (openedSession != null) {
+                    liveControllers[durableSessionId]?.let { controller ->
+                        loadProcessRowsIfCurrent(
+                            durableSessionId = durableSessionId,
+                            session = openedSession,
+                            runtimeSessionId = controller.runtimeSessionId,
+                            origin = origin,
+                            originGeneration = originGeneration,
+                            operationGeneration = operationGeneration,
+                        )
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -3711,9 +3739,38 @@ class HermesConnectionViewModel(
                 currentCoroutineContext().ensureActive()
                 if (!isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration)) return@launch
                 updateChat(durableSessionId) { it.copy(connectionPhase = ChatConnectionPhase.Submitting) }
-                // Stage attachments on the host BEFORE the optimistic bubble: bytes
-                // live on this device, so nothing can be sent without uploading
-                // them first, and chips must survive a staging failure.
+                // The optimistic bubble goes up BEFORE attachment bytes are uploaded: staging costs
+                // one host round trip per file and the composer looked dead until it returned.
+                val optimisticMessages = listOf(
+                    ChatMessage(ChatMessageRole.User, text),
+                    ChatMessage(ChatMessageRole.Assistant, "", isStreaming = true),
+                )
+                fun dropOptimisticBubble() {
+                    updateChat(durableSessionId) { current ->
+                        val messages = current.messages
+                        if (messages.size >= optimisticMessages.size &&
+                            messages.takeLast(optimisticMessages.size) == optimisticMessages
+                        ) {
+                            current.copy(messages = messages.dropLast(optimisticMessages.size))
+                        } else {
+                            current
+                        }
+                    }
+                }
+                updateChat(durableSessionId) { current ->
+                    current.copy(
+                        messages = current.messages + optimisticMessages,
+                        isLoading = false,
+                        isSending = true,
+                        error = null,
+                        notice = null,
+                        billingNotice = null,
+                    )
+                }
+                promptStaged = true
+                yield()
+                currentCoroutineContext().ensureActive()
+                if (!isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration)) return@launch
                 var submittedText = text
                 if (pendingAttachments.isNotEmpty()) {
                     try {
@@ -3725,29 +3782,17 @@ class HermesConnectionViewModel(
                             attachedNames = staged.names,
                         )
                     } catch (cancelled: CancellationException) {
+                        dropOptimisticBubble()
                         throw cancelled
                     } catch (error: Exception) {
+                        // Nothing was sent: pull the bubble back so the draft stays editable with
+                        // its chips and nothing on screen claims a delivery that did not happen.
+                        dropOptimisticBubble()
                         stagingFailed = true
                         throw error
                     }
                 }
 
-                currentCoroutineContext().ensureActive()
-                if (!isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration)) return@launch
-                updateChat(durableSessionId) { current ->
-                    current.copy(
-                        messages = current.messages +
-                            ChatMessage(ChatMessageRole.User, text) +
-                            ChatMessage(ChatMessageRole.Assistant, "", isStreaming = true),
-                        isLoading = false,
-                        isSending = true,
-                        error = null,
-                        notice = null,
-                        billingNotice = null,
-                    )
-                }
-                promptStaged = true
-                yield()
                 currentCoroutineContext().ensureActive()
                 if (!isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration)) return@launch
                 if (liveControllers[durableSessionId]?.session !== session) {
