@@ -16,8 +16,13 @@ concurrency:
 jobs:
   verify:
     name: Test, lint, build, and validate screenshots
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Either self-hosted runner; the repo variable CI_RUNNER picks one (default: the Windows PC).
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '["self-hosted","windows","pc-build"]') }}
+    timeout-minutes: 45
+
+    defaults:
+      run:
+        shell: bash
 
     steps:
       - name: Check out source
@@ -25,6 +30,18 @@ jobs:
 
       - name: Set up JDK 17 and Gradle
         uses: ./.github/actions/setup-android
+
+      # The self-hosted machines already carry the Android SDK; point Gradle at it.
+      - name: Use the preinstalled Android SDK
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          SDK="${SDK//\\//}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "Using the Android SDK at $SDK"
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
 
       - name: Check vendored relay vectors against the public plugin release
         run: tools/check-relay-vectors.sh
