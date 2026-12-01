@@ -143,6 +143,23 @@ data class HostDirectoryListing(
     val root: String? = null,
 )
 
+/** What a `command.dispatch` answer tells the client to do. */
+enum class CommandDispatchType { Exec, Plugin, Alias, Send, Prefill, Skill, Unknown }
+
+/**
+ * One `command.dispatch` directive. `exec`/`plugin` carry [output] to display,
+ * `alias` a [target] to resolve once more, and `send`/`prefill`/`skill` a
+ * [message] to submit or prefill — [display] is what the surface renders.
+ */
+data class CommandDispatch(
+    val type: CommandDispatchType,
+    val output: String? = null,
+    val target: String? = null,
+    val message: String? = null,
+    val notice: String? = null,
+    val display: String? = null,
+)
+
 /** Tolerantly parsed `complete.slash` JSON-RPC result. */
 data class SlashCompletionResult(
     val items: List<SlashCompletionItem>,

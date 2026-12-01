@@ -218,6 +218,18 @@ interface HermesChatSession {
     suspend fun completeSlash(text: String): SlashCompletionResult =
         throw HermesChatProtocolException("Slash completion is not available")
 
+    /**
+     * Runs one typed slash command on the host. Slash commands are dispatched
+     * client-side (`command.dispatch`); submitting `/help` through `prompt.submit`
+     * sends it to the model as prose, so every send path must come through here.
+     */
+    suspend fun dispatchCommand(
+        name: String,
+        arg: String,
+        profile: String? = null,
+        runtimeSessionId: RuntimeSessionId? = null,
+    ): CommandDispatch = throw HermesChatMethodNotFoundException("command.dispatch")
+
     suspend fun loadModelOptions(runtimeSessionId: RuntimeSessionId): ModelOptions =
         throw HermesChatProtocolException("Model selection is not available")
 

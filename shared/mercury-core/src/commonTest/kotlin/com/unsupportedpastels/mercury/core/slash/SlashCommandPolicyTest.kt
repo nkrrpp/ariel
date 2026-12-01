@@ -73,6 +73,28 @@ class SlashCommandPolicyTest {
     }
 
     @Test
+    fun parseInvocationSplitsNameAndArgument() {
+        assertEquals(SlashInvocation("help", ""), SlashCommandPolicy.parseInvocation("/help"))
+        assertEquals(SlashInvocation("help", ""), SlashCommandPolicy.parseInvocation("/help   "))
+        assertEquals(SlashInvocation("goal", "ship it"), SlashCommandPolicy.parseInvocation("/goal  ship it "))
+        assertEquals(SlashInvocation("help", ""), SlashCommandPolicy.parseInvocation("/HELP"))
+        // The argument keeps its interior whitespace and newlines; only the edges go.
+        assertEquals(
+            SlashInvocation("goal", "line one\n  line two"),
+            SlashCommandPolicy.parseInvocation("/goal line one\n  line two"),
+        )
+    }
+
+    @Test
+    fun parseInvocationRejectsProseAndPaths() {
+        assertNull(SlashCommandPolicy.parseInvocation("/usr/local/bin"))
+        assertNull(SlashCommandPolicy.parseInvocation("run /clean"))
+        assertNull(SlashCommandPolicy.parseInvocation("/"))
+        assertNull(SlashCommandPolicy.parseInvocation("/   "))
+        assertNull(SlashCommandPolicy.parseInvocation("hello"))
+    }
+
+    @Test
     fun defaultDisplayAddsExactlyOneSlash() {
         assertEquals("/details", SlashCommandPolicy.defaultDisplay("details"))
         assertEquals("/details", SlashCommandPolicy.defaultDisplay("/details"))

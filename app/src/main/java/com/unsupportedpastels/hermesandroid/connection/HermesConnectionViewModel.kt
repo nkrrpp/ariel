@@ -103,6 +103,9 @@ import com.unsupportedpastels.hermesandroid.gateway.SessionBranchResult
 import com.unsupportedpastels.hermesandroid.gateway.SessionContextBreakdown
 import com.unsupportedpastels.hermesandroid.gateway.SessionUsage
 import com.unsupportedpastels.hermesandroid.gateway.SlashCompletionResult
+import com.unsupportedpastels.mercury.core.slash.SlashCommandPolicy
+import com.unsupportedpastels.mercury.core.slash.SlashInvocation
+import com.unsupportedpastels.hermesandroid.gateway.CommandDispatchType
 import com.unsupportedpastels.hermesandroid.gateway.UnsupportedBlockingKind
 import com.unsupportedpastels.hermesandroid.gateway.canonicalReasoningEffort
 import com.unsupportedpastels.hermesandroid.connection.ServerOrigin
@@ -3294,6 +3297,90 @@ class HermesConnectionViewModel(
         )
     }
 
+    /** `/model`, `/steer` and `/reasoning` are composer actions the app answers itself. */
+    private fun isLocallyHandledCommand(text: String): Boolean =
+        SlashCommandPolicy.isModelPickerCommand(text) ||
+            SlashCommandPolicy.isSteerCommand(text) ||
+            SlashCommandPolicy.reasoningEffortCommand(text) != null
+
+    /**
+     * Runs one typed slash command on the host and renders its directive instead
+     * of starting a turn: `exec`/`plugin` show their output, `alias` resolves once
+     * more, `send`/`skill` submit the expanded prompt, `prefill` surfaces the text.
+     *
+     * The composer clears through the accepted-submission counters the UI already
+     * watches, so a command that produces no turn still looks sent.
+     */
+    private fun dispatchSlashCommand(
+        durableSessionId: DurableSessionId,
+        submittedText: String,
+        invocation: SlashInvocation,
+    ): Job = viewModelScope.launch {
+        val origin = activeOrigin
+        if (origin == null) {
+            updateChat(durableSessionId) { it.copy(error = "Not connected") }
+            rejectSubmission(durableSessionId, submittedText, "Not connected")
+            return@launch
+        }
+        val profile = owningProfile(durableSessionId)
+        val runtimeSessionId = liveControllers[durableSessionId]?.runtimeSessionId
+        updateChat(durableSessionId) { it.copy(notice = null, error = null) }
+        val directive = try {
+            val accessToken = accessTokenForRequest(origin, generation)
+                ?: throw HermesConnectionException("Sign in is required to run commands")
+            withProjectMetadataSession(origin, generation, accessToken) { session ->
+                var current = session.dispatchCommand(
+                    name = invocation.name,
+                    arg = invocation.arg,
+                    profile = profile,
+                    runtimeSessionId = runtimeSessionId,
+                )
+                var hops = 0
+                while (current.type == CommandDispatchType.Alias && hops < 3) {
+                    val next = current.target?.let(SlashCommandPolicy::parseInvocation) ?: break
+                    current = session.dispatchCommand(
+                        name = next.name,
+                        arg = next.arg,
+                        profile = profile,
+                        runtimeSessionId = runtimeSessionId,
+                    )
+                    hops += 1
+                }
+                current
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            val reason = error.message?.takeIf(String::isNotBlank) ?: "Command failed"
+            updateChat(durableSessionId) { it.copy(notice = reason) }
+            rejectSubmission(durableSessionId, submittedText, reason)
+            return@launch
+        }
+        updateChat(durableSessionId) {
+            it.copy(
+                acceptedSubmissionCount = it.acceptedSubmissionCount + 1,
+                acceptedSubmissionText = submittedText,
+                connectionPhase = ChatConnectionPhase.Idle,
+            )
+        }
+        when (directive.type) {
+            CommandDispatchType.Send, CommandDispatchType.Skill -> {
+                val message = directive.message?.takeIf(String::isNotBlank)
+                if (message == null) {
+                    updateChat(durableSessionId) { it.copy(notice = "Command produced no message") }
+                } else {
+                    sendMessage(durableSessionId, message)
+                }
+            }
+            CommandDispatchType.Prefill -> updateChat(durableSessionId) {
+                it.copy(notice = directive.notice ?: directive.message)
+            }
+            else -> updateChat(durableSessionId) {
+                it.copy(notice = directive.output?.trim()?.takeIf(String::isNotBlank) ?: directive.notice ?: "Done")
+            }
+        }
+    }
+
     /** Adds an explicit unscoped local "New chat" draft to Home. */
     fun createNewSession(title: String = "New chat"): DurableSessionId {
         val draftId = DurableSessionId("draft-${++draftCounter}")
@@ -3934,6 +4021,14 @@ class HermesConnectionViewModel(
         if (text.isEmpty() && !hasAttachments) {
             rejectSubmission(durableSessionId, text, "Message cannot be blank")
             return viewModelScope.launch { }
+        }
+        // Slash commands are dispatched client-side: `prompt.submit` would hand
+        // `/help` to the model as prose. Relay hosts answer `command.dispatch`
+        // themselves, so only the direct gateway path is intercepted here.
+        if (!hasAttachments && activeRelayTarget == null && !isLocallyHandledCommand(text)) {
+            SlashCommandPolicy.parseInvocation(text)?.let { invocation ->
+                return dispatchSlashCommand(durableSessionId, text, invocation)
+            }
         }
         val draft = localDraftSession(durableSessionId)
         if (

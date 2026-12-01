@@ -79,6 +79,33 @@ object SlashCommandPolicy {
     fun defaultDisplay(text: String): String =
         if (text.startsWith("/")) text else "/$text"
 
+    /**
+     * A typed command line split into the name the host resolves plus its argument.
+     *
+     * The host dispatches slash commands client-side (`command.dispatch`); a prompt
+     * submit of `/help` reaches the model as prose. Desktop parity is the regex
+     * `^/[^\s/]*(?:\s|$)`: the slash must sit at position 0 and the name may not
+     * contain a second slash, so `/usr/local` and `run /clean` stay prose.
+     */
+    fun parseInvocation(text: String): SlashInvocation? {
+        if (text.firstOrNull() != '/') return null
+        var nameEnd = text.length
+        for (index in 1 until text.length) {
+            val character = text[index]
+            if (character.isSpaceLike()) {
+                nameEnd = index
+                break
+            }
+            if (character == '/') return null
+        }
+        val name = text.substring(1, nameEnd)
+        if (name.isEmpty()) return null
+        return SlashInvocation(
+            name = name.lowercase(),
+            arg = if (nameEnd >= text.length) "" else text.substring(nameEnd).trim { it.isSpaceLike() },
+        )
+    }
+
     private fun String.split(isSeparator: (Char) -> Boolean): List<String> {
         val tokens = mutableListOf<String>()
         val builder = StringBuilder()
@@ -96,3 +123,9 @@ object SlashCommandPolicy {
         return tokens
     }
 }
+
+/** One typed `/<name> <arg>` line, already split the way the host splits it. */
+data class SlashInvocation(
+    val name: String,
+    val arg: String,
+)

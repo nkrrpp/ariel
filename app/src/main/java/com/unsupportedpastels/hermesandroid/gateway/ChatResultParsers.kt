@@ -316,6 +316,30 @@ private fun String.isSafeProcessText(): Boolean = all {
 }
 
 
+/**
+ * Tolerantly parsed `command.dispatch` result: the host answers a directive, not
+ * free text, so an unknown ``type`` must be rejected rather than rendered.
+ */
+internal fun parseCommandDispatch(value: JsonObject?): CommandDispatch? {
+    val type = when (value?.stringValue("type")?.lowercase()) {
+        "exec" -> CommandDispatchType.Exec
+        "plugin" -> CommandDispatchType.Plugin
+        "alias" -> CommandDispatchType.Alias
+        "send" -> CommandDispatchType.Send
+        "prefill" -> CommandDispatchType.Prefill
+        "skill" -> CommandDispatchType.Skill
+        else -> return null
+    }
+    return CommandDispatch(
+        type = type,
+        output = value.stringValue("output"),
+        target = value.stringValue("target"),
+        message = value.stringValue("message"),
+        notice = value.stringValue("notice"),
+        display = value.stringValue("display"),
+    )
+}
+
 internal fun JsonObject.stringValue(name: String): String? =
     (this[name] as? JsonPrimitive)?.contentOrNull
 

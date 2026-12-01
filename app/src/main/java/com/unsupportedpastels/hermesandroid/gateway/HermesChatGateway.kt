@@ -656,6 +656,23 @@ class HermesChatConnection internal constructor(
         )
     }
 
+    override suspend fun dispatchCommand(
+        name: String,
+        arg: String,
+        profile: String?,
+        runtimeSessionId: RuntimeSessionId?,
+    ): CommandDispatch {
+        val params = buildJsonObject {
+            put("name", name)
+            put("arg", arg)
+            profile?.takeIf(String::isNotBlank)?.let { put("profile", it) }
+            runtimeSessionId?.let { put("session_id", boundedRpcInput(it.value, HERMES_CHAT_MAX_EVENT_ID_CHARS, "runtime session ID")) }
+        }
+        val result = parseCommandDispatch(request("command.dispatch", params))
+            ?: throw HermesChatProtocolException("Command dispatch response was incomplete")
+        return result
+    }
+
     override suspend fun loadModelOptions(runtimeSessionId: RuntimeSessionId): ModelOptions {
         val params = buildJsonObject {
             put("session_id", boundedRpcInput(runtimeSessionId.value, HERMES_CHAT_MAX_EVENT_ID_CHARS, "runtime session ID"))
