@@ -515,14 +515,47 @@ class HermesConnectionViewModel(
                 if (foreground) {
                     maybeReconnectOnForeground()
                     if (wasBackground) {
-                        // One bounded read per recently viewed session on actual foreground return;
-                        // never a heartbeat timer or a prompt/controller operation.
-                        mutableSnapshots.value.chatSessions.keys.toList().takeLast(10).forEach(::refreshSessionProgress)
+                        // One bounded read for the session on screen. A resume used to fan out an
+                        // RPC per recently viewed session, which made the way back feel slow.
+                        openChatSessionId?.let(::refreshSessionProgress)
                     }
                 }
                 wasBackground = !foreground
             }
         }
+    }
+
+    /**
+     * True when the host still answers on the transport this snapshot believes it holds.
+     *
+     * Bounded and side-effect free: one session page of one row, read-only. A process that was
+     * frozen keeps a dead socket that still looks Connected, and only a request reveals it.
+     */
+    private suspend fun transportStillAnswers(): Boolean {
+        val origin = activeOrigin ?: return false
+        val expectedGeneration = generation
+        val profile = mutableSnapshots.value.selectedProfile
+        val relayTarget = activeRelayTarget
+        val token = if (relayTarget != null) "" else accessTokenForRequest(origin, expectedGeneration)
+        if (token == null && mutableSnapshots.value.authenticationState != AuthenticationState.NotRequired) {
+            return false
+        }
+        return kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+            runCatching {
+                if (relayTarget != null) {
+                    loadRelaySessionPage(target = relayTarget, profile = profile, limit = 1, offset = 0)
+                } else {
+                    client.loadSessionsPageForProfile(
+                        serverOrigin = origin,
+                        accessToken = token,
+                        profile = profile,
+                        limit = 1,
+                        offset = 0,
+                        archivedOnly = false,
+                    )
+                }
+            }.isSuccess
+        } ?: false
     }
 
     /**
@@ -776,6 +809,15 @@ class HermesConnectionViewModel(
         foregroundReconnectJob = viewModelScope.launch {
             globalReconnect?.join()
             if (mutableSnapshots.value.authenticationState == AuthenticationState.SignInRequired) return@launch
+            // A backgrounded process keeps a socket the host may already have dropped (Android
+            // froze it, the relay lease went idle). Trusting the cached Connected state skipped
+            // the reconnect, so the first real request failed instead — which is what "coming
+            // back to the app disconnects" felt like. One cheap probe decides before that.
+            if (globalReconnect == null && !transportStillAnswers()) {
+                mutableSnapshots.value =
+                    mutableSnapshots.value.copy(connectionState = ConnectionState.Disconnected)
+                retryConnection().join()
+            }
             automaticChatReconnects.toList().forEach { durableSessionId ->
                 retrySessionConnection(durableSessionId, automatic = true)
             }
