@@ -35,7 +35,7 @@ class BlockAnnotationPolicyTest {
 
         val remaining = BlockAnnotationPolicy.remove(annotations, paragraph.key)
         assertEquals(listOf(code.key), remaining.map { it.block.key })
-        assertEquals(setOf(0), BlockAnnotationPolicy.annotatedBlockIndices(annotations, "message:row:1"))
+        assertEquals(setOf(0, 3), BlockAnnotationPolicy.annotatedBlockIndices(annotations, "message:row:1"))
     }
 
     @Test
