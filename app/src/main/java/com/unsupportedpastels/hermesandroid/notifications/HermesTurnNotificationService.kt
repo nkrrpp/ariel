@@ -160,7 +160,7 @@ internal object SessionNotificationPoster {
         NotificationCompat.Builder(context, CHANNEL_ACTIVE)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(activeTurnTitle(count))
-            .setContentText("Mercury is keeping live responses connected")
+            .setContentText("Keeps running while the app is in the background")
             .setContentIntent(openAppIntent(context, null))
             .setOngoing(true)
             .setOnlyAlertOnce(true)

@@ -10,6 +10,7 @@ import com.unsupportedpastels.hermesandroid.app.RunTodoStatus
 import com.unsupportedpastels.hermesandroid.app.SessionSummary
 import com.unsupportedpastels.mercury.core.rpc.InteractionStatus
 import com.unsupportedpastels.mercury.core.rpc.RpcResultDecoder
+import com.unsupportedpastels.mercury.core.transcript.TranscriptRowDedupe
 import com.unsupportedpastels.mercury.core.rpc.RpcResultException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -52,7 +53,7 @@ internal fun parseResumeResult(
         runtimeSessionId = runtimeSessionId,
         durableSessionId = decoded.durableSessionId?.let(::DurableSessionId),
         resumed = decoded.resumed,
-        messages = decoded.messagesJson.toJsonObjects(),
+        messages = decoded.messagesJson.toJsonObjects().dedupeRepeatedMessageUids(),
         running = decoded.running,
         inflight = if (decoded.hasInflight) {
             InflightPrompt(decoded.inflightUser, decoded.inflightAssistant, decoded.inflightStreaming)
@@ -63,6 +64,16 @@ internal fun parseResumeResult(
         provider = decoded.provider,
         reasoningEffort = decoded.reasoningEffort,
     )
+}
+
+/**
+ * A resume hands back durable rows; after a gateway restart the same `message_uid`
+ * is re-inserted, so the transcript draws twins. Keep the newest row per uid.
+ */
+internal fun List<JsonObject>.dedupeRepeatedMessageUids(): List<JsonObject> {
+    val keep = TranscriptRowDedupe.keepLastPerUid(map { it.stringValue("message_uid") }).toSet()
+    if (keep.size == size) return this
+    return filterIndexed { index, _ -> index in keep }
 }
 
 internal fun parseProjectTreeResult(result: JsonObject): ProjectTreeResult {
