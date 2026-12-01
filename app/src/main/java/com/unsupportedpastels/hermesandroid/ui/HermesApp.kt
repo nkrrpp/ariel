@@ -212,6 +212,12 @@ fun HermesApp(
     onCreateProject: suspend (String, String) -> Result<ProjectSummary> = { _, _ ->
         Result.failure(UnsupportedOperationException("Project creation is unavailable"))
     },
+    onRenameProject: suspend (ProjectId, String) -> Result<Unit> = { _, _ ->
+        Result.failure(UnsupportedOperationException("Project rename is unavailable"))
+    },
+    onDeleteProject: suspend (ProjectId) -> Result<Unit> = {
+        Result.failure(UnsupportedOperationException("Project deletion is unavailable"))
+    },
     onLoadManagedImage: suspend (String) -> Result<ByteArray> = {
         Result.failure(UnsupportedOperationException("Managed images are unavailable"))
     },
@@ -747,6 +753,8 @@ fun HermesApp(
                             if (newSessionId != null) navigateToSession(newSessionId)
                         },
                         onDeleteSession = onDeleteSession,
+                        onRenameProject = { name -> onRenameProject(project.id, name) },
+                        onDeleteProject = { onDeleteProject(project.id) },
                     )
                 }
             }

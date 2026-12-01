@@ -23,10 +23,17 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -77,9 +84,16 @@ internal fun ProjectDetailScreen(
     onSessionSelected: (DurableSessionId) -> Unit,
     onNewTask: () -> Unit,
     onDeleteSession: suspend (DurableSessionId) -> Result<Unit>,
+    onRenameProject: suspend (String) -> Result<Unit> = { Result.success(Unit) },
+    onDeleteProject: suspend () -> Result<Unit> = { Result.success(Unit) },
 ) {
     val semanticColors = LocalHermesSemanticColors.current
     var deletingSession by remember { mutableStateOf<SessionSummary?>(null) }
+    var projectMenuOpen by remember { mutableStateOf(false) }
+    var renamingProject by remember { mutableStateOf(false) }
+    var renameDraft by remember(project.id) { mutableStateOf(project.label) }
+    var confirmingProjectDelete by remember { mutableStateOf(false) }
+    var projectActionError by remember { mutableStateOf<String?>(null) }
     val sessionActionScope = rememberCoroutineScope()
     val loadedSessions = when (state) {
         is ProjectSessionLoadState.Loaded ->
@@ -112,6 +126,34 @@ internal fun ProjectDetailScreen(
                     if (showNewTaskAction && state is ProjectSessionLoadState.Loaded) {
                         TextButton(onClick = dropUnlessResumed { onNewTask() }) {
                             Text("New task")
+                        }
+                    }
+                    Box {
+                        IconButton(
+                            onClick = { projectMenuOpen = true },
+                            modifier = Modifier.semantics { contentDescription = "Project actions" },
+                        ) {
+                            Icon(Icons.Default.MoreVert, contentDescription = null)
+                        }
+                        DropdownMenu(
+                            expanded = projectMenuOpen,
+                            onDismissRequest = { projectMenuOpen = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("이름 변경") },
+                                onClick = {
+                                    projectMenuOpen = false
+                                    renameDraft = project.label
+                                    renamingProject = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("프로젝트 삭제") },
+                                onClick = {
+                                    projectMenuOpen = false
+                                    confirmingProjectDelete = true
+                                },
+                            )
                         }
                     }
                 },
@@ -258,6 +300,61 @@ internal fun ProjectDetailScreen(
                 }) { Text("Delete") }
             },
             dismissButton = { TextButton(onClick = { deletingSession = null }) { Text("Cancel") } },
+        )
+    }
+    if (renamingProject) {
+        AlertDialog(
+            onDismissRequest = { renamingProject = false },
+            title = { Text("프로젝트 이름 변경") },
+            text = {
+                OutlinedTextField(
+                    value = renameDraft,
+                    onValueChange = { renameDraft = it },
+                    singleLine = true,
+                    label = { Text("이름") },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = renameDraft.isNotBlank(),
+                    onClick = {
+                        val name = renameDraft.trim()
+                        renamingProject = false
+                        sessionActionScope.launch {
+                            onRenameProject(name).onFailure { error ->
+                                projectActionError = error.message ?: "이름을 변경하지 못했습니다"
+                            }
+                        }
+                    },
+                ) { Text("저장") }
+            },
+            dismissButton = { TextButton(onClick = { renamingProject = false }) { Text("취소") } },
+        )
+    }
+    if (confirmingProjectDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmingProjectDelete = false },
+            title = { Text("프로젝트를 삭제할까요?") },
+            text = { Text("${project.label}과 폴더 연결이 사라집니다. 대화는 서버에 남습니다.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmingProjectDelete = false
+                    sessionActionScope.launch {
+                        onDeleteProject().onSuccess { onBack() }.onFailure { error ->
+                            projectActionError = error.message ?: "프로젝트를 삭제하지 못했습니다"
+                        }
+                    }
+                }) { Text("삭제") }
+            },
+            dismissButton = { TextButton(onClick = { confirmingProjectDelete = false }) { Text("취소") } },
+        )
+    }
+    projectActionError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { projectActionError = null },
+            title = { Text("문제가 발생했습니다") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { projectActionError = null }) { Text("확인") } },
         )
     }
 }

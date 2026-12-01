@@ -3003,6 +3003,59 @@ class HermesConnectionViewModel(
         return created
     }
 
+    /** Renames a project and patches the listing in place. */
+    suspend fun renameProject(
+        projectId: ProjectId,
+        name: String,
+        profile: String = mutableSnapshots.value.selectedProfile,
+    ): ProjectSummary {
+        val target = activeRelayTarget
+        val renamed = if (target != null) {
+            withRelayReader(target, profile) { session ->
+                session.renameProject(projectId, name, profile)
+            }
+        } else {
+            withProjectMetadataSession { session ->
+                session.renameProject(projectId, name, profile)
+            }
+        }
+        val snapshot = mutableSnapshots.value
+        val projects = snapshot.projects.map { if (it.id == projectId) renamed else it }
+        val loaded = snapshot.projectState as? ProjectLoadState.Loaded
+        mutableSnapshots.value = snapshot.copy(
+            projects = projects,
+            projectState = loaded?.copy(projects = projects) ?: snapshot.projectState,
+        )
+        return renamed
+    }
+
+    /** Deletes a project; the server answers the remaining listing. */
+    suspend fun deleteProject(
+        projectId: ProjectId,
+        profile: String = mutableSnapshots.value.selectedProfile,
+    ) {
+        val target = activeRelayTarget
+        val remaining = if (target != null) {
+            withRelayReader(target, profile) { session ->
+                session.deleteProject(projectId, profile)
+            }
+        } else {
+            withProjectMetadataSession { session ->
+                session.deleteProject(projectId, profile)
+            }
+        }
+        val snapshot = mutableSnapshots.value
+        val loaded = snapshot.projectState as? ProjectLoadState.Loaded
+        mutableSnapshots.value = snapshot.copy(
+            projects = remaining,
+            projectState = loaded?.copy(
+                projects = remaining,
+                activeProjectId = loaded.activeProjectId?.takeUnless { it == projectId },
+            ) ?: snapshot.projectState,
+            activeProjectId = snapshot.activeProjectId?.takeUnless { it == projectId },
+        )
+    }
+
     /** Adds an explicit unscoped local "New chat" draft to Home. */
     fun createNewSession(title: String = "New chat"): DurableSessionId {
         val draftId = DurableSessionId("draft-${++draftCounter}")

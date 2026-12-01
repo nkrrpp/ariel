@@ -642,6 +642,17 @@ internal fun HermesAppHost(
                 resultPreservingCancellation { viewModel.createProject(name, path) }
             } ?: Result.failure(IllegalStateException("Project creation unavailable"))
         },
+        onRenameProject = { projectId, name ->
+            connectionViewModel?.let { viewModel ->
+                resultPreservingCancellation { viewModel.renameProject(projectId, name) }
+                    .map { }
+            } ?: Result.failure(IllegalStateException("Project rename unavailable"))
+        },
+        onDeleteProject = { projectId ->
+            connectionViewModel?.let { viewModel ->
+                resultPreservingCancellation { viewModel.deleteProject(projectId) }
+            } ?: Result.failure(IllegalStateException("Project deletion unavailable"))
+        },
         onLoadManagedImage = { path ->
             connectionViewModel?.let { viewModel ->
                 resultPreservingCancellation { viewModel.downloadManagedImage(path) }

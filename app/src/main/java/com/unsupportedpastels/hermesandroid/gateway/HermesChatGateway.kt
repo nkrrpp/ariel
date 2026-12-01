@@ -328,6 +328,37 @@ class HermesChatConnection internal constructor(
             ?: throw HermesChatProtocolException("Project creation response was incomplete")
     }
 
+    override suspend fun renameProject(
+        projectId: ProjectId,
+        name: String,
+        profile: String?,
+    ): ProjectSummary {
+        val projectName = name.trim()
+            .takeIf { it.isNotBlank() && it.length <= ProjectSummary.MAX_LABEL_LENGTH && !it.hasControlCharacters() }
+            ?: throw HermesChatProtocolException("Project name is invalid")
+        val params = buildJsonObject {
+            put("id", projectId.value)
+            put("name", projectName)
+            profile?.let { put("profile", it) }
+        }
+        val result = request("projects.update", params)
+        val project = (result["project"] as? JsonObject) ?: result
+        return parseProjectSummary(project, fallbackId = projectId)
+            ?: throw HermesChatProtocolException("Project rename response was incomplete")
+    }
+
+    override suspend fun deleteProject(
+        projectId: ProjectId,
+        profile: String?,
+    ): List<ProjectSummary> {
+        val params = buildJsonObject {
+            put("id", projectId.value)
+            profile?.let { put("profile", it) }
+        }
+        return parseProjectTreeResult(request("projects.delete", params)).projects
+            .filterNot { it.id == projectId }
+    }
+
     override suspend fun submitPrompt(
         runtimeSessionId: RuntimeSessionId,
         text: String,

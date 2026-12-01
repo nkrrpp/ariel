@@ -69,6 +69,19 @@ interface HermesChatSession {
         profile: String? = null,
     ): ProjectSummary = throw HermesChatMethodNotFoundException("projects.create")
 
+    /** Patches a project's display name; answers the refreshed project. */
+    suspend fun renameProject(
+        projectId: ProjectId,
+        name: String,
+        profile: String? = null,
+    ): ProjectSummary = throw HermesChatMethodNotFoundException("projects.update")
+
+    /** Deletes a project and its folder attachments; answers the full listing. */
+    suspend fun deleteProject(
+        projectId: ProjectId,
+        profile: String? = null,
+    ): List<ProjectSummary> = throw HermesChatMethodNotFoundException("projects.delete")
+
     /**
      * Creates a fresh runtime (gateway `session.create`). The server persists the
      * durable row lazily on the first prompt; [durableSessionId] is the client-side
