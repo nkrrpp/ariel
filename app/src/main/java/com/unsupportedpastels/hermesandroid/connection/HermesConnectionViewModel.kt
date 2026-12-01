@@ -3457,23 +3457,22 @@ class HermesConnectionViewModel(
             val selectedProfile = mutableSnapshots.value.selectedProfile
             val profile = owningProfile(durableSessionId)
             if (!isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration)) return@launch
-            val cached = cacheRepository?.read(
-                CacheScope(origin, profile),
-                nowEpochSeconds(),
-            )?.sessions?.firstOrNull { it.summary.id == durableSessionId }
+            val cachedMessages = cacheRepository
+                ?.readTranscript(CacheScope(origin, profile), durableSessionId)
+                .orEmpty()
             if (
                 activeOrigin != origin || generation != originGeneration ||
                 profileGeneration != expectedProfileGeneration ||
                 mutableSnapshots.value.selectedProfile != selectedProfile
             ) return@launch
-            val hasCachedMessages = cached?.messages?.isNotEmpty() == true
-            if (cached != null) {
+            val hasCachedMessages = cachedMessages.isNotEmpty()
+            if (hasCachedMessages) {
                 updateChat(durableSessionId) {
                     it.copy(
-                        messages = cached.messages,
+                        messages = cachedMessages,
                         isLoading = false,
                         error = null,
-                        transcriptSource = if (hasCachedMessages) CacheSource.Cached else CacheSource.Live,
+                        transcriptSource = CacheSource.Cached,
                     )
                 }
             }

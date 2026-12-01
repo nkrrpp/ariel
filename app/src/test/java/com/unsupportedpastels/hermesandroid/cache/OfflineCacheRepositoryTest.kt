@@ -69,11 +69,14 @@ class OfflineCacheRepositoryTest {
 
         val cached = repository.read(first, nowEpochSeconds = 10_002)
         assertTrue(cached.sessions.size <= OfflineCachePolicy.MAX_SESSION_COUNT)
-        val transcript = cached.sessions.first { it.summary.id == DurableSessionId("session-0") }
-        assertTrue(transcript.messages.size <= OfflineCachePolicy.MAX_MESSAGES_PER_SESSION)
-        assertTrue(transcript.messages.all { it.text.toByteArray().size <= OfflineCachePolicy.MAX_BODY_BYTES })
+        // Listing sessions is metadata-only now: bodies live behind the transcript key.
+        assertTrue(cached.sessions.all { it.messages.isEmpty() })
+        val transcript = repository.readTranscript(first, DurableSessionId("session-0"))
+        assertTrue(transcript.size <= OfflineCachePolicy.MAX_MESSAGES_PER_SESSION)
+        assertTrue(transcript.all { it.text.toByteArray().size <= OfflineCachePolicy.MAX_BODY_BYTES })
         assertTrue(repository.read(otherOrigin, 10_002).sessions.isEmpty())
         assertTrue(repository.read(otherProfile, 10_002).sessions.isEmpty())
+        assertTrue(repository.readTranscript(otherOrigin, DurableSessionId("session-0")).isEmpty())
     }
 
     @Test
@@ -93,7 +96,7 @@ class OfflineCacheRepositoryTest {
         val message = ChatMessage(ChatMessageRole.User, "New envelope", displayKind = "async_delegation_complete")
         repository.setTranscriptCachingEnabled(true)
         repository.writeTranscript(scope, summary("notice"), listOf(message), nowEpochSeconds = 10)
-        val restored = repository.read(scope, 11).sessions.single().messages.single()
+        val restored = repository.readTranscript(scope, DurableSessionId("notice")).single()
         assertEquals(message, restored)
         assertTrue(com.unsupportedpastels.mercury.core.transcript.InternalCompletionNotice.isNotice(
             restored.role.name.lowercase(), restored.text, restored.displayKind))
@@ -115,6 +118,7 @@ class OfflineCacheRepositoryTest {
 
         assertEquals(1, cached.sessions.size)
         assertTrue(cached.sessions.single().messages.isEmpty())
+        assertTrue(repository.readTranscript(scope, DurableSessionId("session")).isEmpty())
     }
 
     @Test
@@ -129,7 +133,7 @@ class OfflineCacheRepositoryTest {
         repository.deleteSession(scope, DurableSessionId("one"))
 
         assertTrue(repository.read(scope, 11).sessions.isEmpty())
-        assertEquals(1, repository.read(other, 11).sessions.single().messages.size)
+        assertEquals(1, repository.readTranscript(other, DurableSessionId("two")).size)
     }
 
     @Test
@@ -150,9 +154,9 @@ class OfflineCacheRepositoryTest {
 
         repository.clearTranscriptTailsForOrigin(origin)
 
-        assertTrue(repository.read(first, 11).sessions.single().messages.isEmpty())
-        assertTrue(repository.read(secondProfile, 11).sessions.single().messages.isEmpty())
-        assertEquals(1, repository.read(otherOrigin, 11).sessions.single().messages.size)
+        assertTrue(repository.readTranscript(first, DurableSessionId("session-0")).isEmpty())
+        assertTrue(repository.readTranscript(secondProfile, DurableSessionId("session-1")).isEmpty())
+        assertEquals(1, repository.readTranscript(otherOrigin, DurableSessionId("session-2")).size)
     }
 
     @Test
@@ -340,8 +344,8 @@ class OfflineCacheRepositoryTest {
             releaseTranscript.countDown()
             transcript.await()
 
-            val cached = repository.read(scope, 12).sessions.single()
-            assertEquals("concurrent-body", cached.messages.single().text)
+            val cached = repository.readTranscript(scope, DurableSessionId("session"))
+            assertEquals("concurrent-body", cached.single().text)
         } finally {
             releaseMetadata.countDown()
             releaseTranscript.countDown()

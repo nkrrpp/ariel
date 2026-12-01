@@ -68,6 +68,14 @@ interface OfflineCacheRepository {
         messages: List<ChatMessage>,
         nowEpochSeconds: Long,
     )
+    /**
+     * Transcript bodies live behind their own key so listing sessions only decodes
+     * metadata: opening the app used to decrypt every cached conversation.
+     */
+    suspend fun readTranscript(
+        scope: CacheScope,
+        durableSessionId: DurableSessionId,
+    ): List<ChatMessage> = emptyList()
     suspend fun deleteSession(scope: CacheScope, durableSessionId: DurableSessionId)
     suspend fun clearTranscriptTails(scope: CacheScope? = null)
     suspend fun clearTranscriptTailsForOrigin(origin: ServerOrigin) = Unit
@@ -101,14 +109,27 @@ class EncryptedOfflineCacheRepository(
         withOperationLock {
             val rows = readRows(nowEpochSeconds)
             OfflineCacheSnapshot(
-                rows.filter { row ->
-                    row.originFingerprint == originFingerprint(scope.origin) &&
-                        row.profile == scope.profile
-                }.map(::toCachedSession)
+                rows.filter { row -> matches(row, scope) }
+                    .map(::toCachedSession)
                     .sortedWith(compareByDescending<CachedSession> { it.updatedAtEpochSeconds }
                         .thenBy { it.summary.id.value }),
             )
         }
+
+    override suspend fun readTranscript(
+        scope: CacheScope,
+        durableSessionId: DurableSessionId,
+    ): List<ChatMessage> = withOperationLock {
+        if (!mutableTranscriptCachingEnabled.value) return@withOperationLock emptyList()
+        val key = tailKey(scope, durableSessionId)
+        val encoded = preferences.getString(key, null) ?: return@withOperationLock emptyList()
+        val messages = decodeTail(key, encoded)
+        if (messages == null) {
+            commit(preferences.edit().remove(key))
+            return@withOperationLock emptyList()
+        }
+        messages.mapNotNull { it.toMessage() }
+    }
 
     override suspend fun writeMetadata(
         scope: CacheScope,
@@ -122,19 +143,20 @@ class EncryptedOfflineCacheRepository(
             .toSet()
         val editor = preferences.edit()
         existing.values
-            .filter { it.originFingerprint == originFingerprint(scope.origin) && it.profile == scope.profile }
+            .filter { matches(it, scope) }
             .filterNot { it.sessionId in currentIds }
-            .forEach { editor.remove(it.rowKey) }
+            .forEach { row -> removeRow(editor, row) }
         sessions.asSequence()
             .filterNot { it.isLocalDraft }
             .take(OfflineCachePolicy.MAX_SESSION_COUNT)
             .forEach { summary ->
                 val key = rowKey(scope, summary.id)
-                val old = existing[key]
+                // Metadata refresh must not touch the transcript tail: the body is
+                // rewritten only by writeTranscript, so a list refresh keeps it.
                 val row = storedRow(
                     scope = scope,
                     summary = summary,
-                    messages = if (mutableTranscriptCachingEnabled.value) old?.messages.orEmpty() else emptyList(),
+                    messages = emptyList(),
                     updatedAtEpochSeconds = nowEpochSeconds,
                 )
                 editor.putString(key, encode(row))
@@ -157,14 +179,24 @@ class EncryptedOfflineCacheRepository(
             messages = boundMessages(messages),
             updatedAtEpochSeconds = nowEpochSeconds,
         )
-        val editor = preferences.edit().putString(row.rowKey, encode(row))
+        val editor = preferences.edit()
+        editor.putString(row.rowKey, encode(row.copy(messages = emptyList())))
+        if (row.messages.isEmpty()) {
+            editor.remove(tailKeyOf(row.rowKey))
+        } else {
+            editor.putString(tailKeyOf(row.rowKey), encodeTail(tailKeyOf(row.rowKey), row.messages))
+        }
         commit(editor)
         prune(nowEpochSeconds)
     }
 
     override suspend fun deleteSession(scope: CacheScope, durableSessionId: DurableSessionId) =
         withOperationLock {
-            commit(preferences.edit().remove(rowKey(scope, durableSessionId)))
+            val editor = preferences.edit()
+            val key = rowKey(scope, durableSessionId)
+            editor.remove(key)
+            editor.remove(tailKey(scope, durableSessionId))
+            commit(editor)
         }
 
     override suspend fun clearTranscriptTails(scope: CacheScope?) = withOperationLock {
@@ -175,18 +207,19 @@ class EncryptedOfflineCacheRepository(
         val fingerprint = originFingerprint(origin)
         val rows = readRows(currentEpochSeconds())
         val editor = preferences.edit()
-        rows.filter { row ->
-            row.originFingerprint == fingerprint && row.messages.isNotEmpty()
-        }.forEach { row ->
-            editor.putString(row.rowKey, encode(row.copy(messages = emptyList())))
-        }
+        val tails = preferences.all.keys.filter { it.startsWith(TAIL_PREFIX) }.toSet()
+        rows.filter { row -> row.originFingerprint == fingerprint }
+            .forEach { row ->
+                val tail = tailKeyOf(row.rowKey)
+                if (tail in tails) editor.remove(tail)
+            }
         commit(editor)
     }
 
     override suspend fun clear(scope: CacheScope?) = withOperationLock {
         val rows = readRows(currentEpochSeconds())
         val editor = preferences.edit()
-        rows.filter { scope == null || matches(it, scope) }.forEach { row -> editor.remove(row.rowKey) }
+        rows.filter { scope == null || matches(it, scope) }.forEach { removeRow(editor, it) }
         commit(editor)
     }
 
@@ -199,12 +232,18 @@ class EncryptedOfflineCacheRepository(
     private fun clearTranscriptTailsLocked(scope: CacheScope?, nowEpochSeconds: Long) {
         val rows = readRows(nowEpochSeconds)
         val editor = preferences.edit()
+        val tails = preferences.all.keys.filter { it.startsWith(TAIL_PREFIX) }.toSet()
         rows.filter { scope == null || matches(it, scope) }.forEach { row ->
-            if (row.messages.isNotEmpty()) {
-                editor.putString(row.rowKey, encode(row.copy(messages = emptyList())))
-            }
+            val tail = tailKeyOf(row.rowKey)
+            if (tail in tails) editor.remove(tail)
         }
         commit(editor)
+    }
+
+    /** Removes a row's metadata and its transcript tail together. */
+    private fun removeRow(editor: android.content.SharedPreferences.Editor, row: StoredCacheRow) {
+        editor.remove(row.rowKey)
+        editor.remove(tailKeyOf(row.rowKey))
     }
 
     private suspend fun <T> withOperationLock(block: () -> T): T =
@@ -217,6 +256,7 @@ class EncryptedOfflineCacheRepository(
     private fun readRows(nowEpochSeconds: Long): List<StoredCacheRow> {
         val decoded = mutableListOf<StoredCacheRow>()
         val corruptKeys = mutableListOf<String>()
+        val legacyRows = mutableListOf<Pair<String, StoredCacheRow>>()
         preferences.all.keys.filter { it.startsWith(ROW_PREFIX) }.forEach { key ->
             val fingerprint = key.removePrefix(ROW_PREFIX)
             val encoded = preferences.getString(key, null) ?: run {
@@ -238,14 +278,30 @@ class EncryptedOfflineCacheRepository(
             ) {
                 corruptKeys += key
             } else if (row.updatedAtEpochSeconds + OfflineCachePolicy.RETENTION_SECONDS >= nowEpochSeconds) {
-                decoded += row
+                if (row.messages.isEmpty()) {
+                    decoded += row
+                } else {
+                    // Rows written before the transcript moved behind its own key still
+                    // carry the body inline: split them once instead of decrypting them
+                    // on every list read from now on.
+                    legacyRows += key to row
+                    decoded += row.copy(messages = emptyList())
+                }
             } else {
                 corruptKeys += key
             }
         }
-        if (corruptKeys.isNotEmpty()) {
+        if (corruptKeys.isNotEmpty() || legacyRows.isNotEmpty()) {
             val editor = preferences.edit()
-            corruptKeys.forEach(editor::remove)
+            corruptKeys.forEach { key ->
+                editor.remove(key)
+                editor.remove(tailKeyOf(key))
+            }
+            legacyRows.forEach { (key, row) ->
+                val tail = tailKeyOf(key)
+                editor.putString(key, encode(row.copy(messages = emptyList())))
+                editor.putString(tail, encodeTail(tail, row.messages))
+            }
             commit(editor)
         }
         return decoded
@@ -254,15 +310,18 @@ class EncryptedOfflineCacheRepository(
     private fun prune(nowEpochSeconds: Long) {
         val rows = readRows(nowEpochSeconds)
             .sortedWith(compareByDescending<StoredCacheRow> { it.updatedAtEpochSeconds }.thenBy { it.rowKey })
+        fun rowBytes(row: StoredCacheRow): Int =
+            encode(row).toByteArray(StandardCharsets.UTF_8).size +
+                (preferences.getString(tailKeyOf(row.rowKey), null)?.length ?: 0)
         val keep = rows.take(OfflineCachePolicy.MAX_SESSION_COUNT).toMutableList()
-        var bytes = keep.sumOf { encode(it).toByteArray(StandardCharsets.UTF_8).size }
+        var bytes = keep.sumOf(::rowBytes)
         while (keep.isNotEmpty() && bytes > OfflineCachePolicy.MAX_TOTAL_BYTES) {
             val removed = keep.removeAt(keep.lastIndex)
-            bytes -= encode(removed).toByteArray(StandardCharsets.UTF_8).size
+            bytes -= rowBytes(removed)
         }
         val keepKeys = keep.mapTo(mutableSetOf(), StoredCacheRow::rowKey)
         val editor = preferences.edit()
-        rows.filterNot { it.rowKey in keepKeys }.forEach { editor.remove(it.rowKey) }
+        rows.filterNot { it.rowKey in keepKeys }.forEach { removeRow(editor, it) }
         commit(editor)
     }
 
@@ -330,6 +389,30 @@ class EncryptedOfflineCacheRepository(
     private fun matches(row: StoredCacheRow, scope: CacheScope): Boolean =
         row.originFingerprint == originFingerprint(scope.origin) && row.profile == scope.profile
 
+    private fun tailKey(scope: CacheScope, id: DurableSessionId): String = tailKeyOf(rowKey(scope, id))
+
+    private fun tailKeyOf(rowKey: String): String =
+        TAIL_PREFIX + rowKey.removePrefix(ROW_PREFIX)
+
+    private fun encodeTail(key: String, messages: List<StoredMessage>): String = Base64.encodeToString(
+        aead.encrypt(
+            json.encodeToString(StoredTranscript(messages)).toByteArray(StandardCharsets.UTF_8),
+            key.removePrefix(TAIL_PREFIX).toByteArray(StandardCharsets.UTF_8),
+        ),
+        Base64.NO_WRAP,
+    )
+
+    private fun decodeTail(key: String, encoded: String): List<StoredMessage>? = runCatching {
+        val ciphertext = Base64.decode(encoded, Base64.DEFAULT)
+        val plaintext = aead.decrypt(
+            ciphertext,
+            key.removePrefix(TAIL_PREFIX).toByteArray(StandardCharsets.UTF_8),
+        )
+        json.decodeFromString<StoredTranscript>(
+            plaintext.toString(StandardCharsets.UTF_8),
+        ).messages
+    }.getOrNull()
+
     private fun encode(row: StoredCacheRow): String = Base64.encodeToString(
         aead.encrypt(
             json.encodeToString(row).toByteArray(StandardCharsets.UTF_8),
@@ -351,6 +434,7 @@ class EncryptedOfflineCacheRepository(
         const val KEYSET_NAME = "offline_session_cache_keyset"
         const val MASTER_KEY_URI = "android-keystore://offline_session_cache_master"
         const val ROW_PREFIX = "row-"
+        const val TAIL_PREFIX = "tail-"
         const val TRANSCRIPT_CACHING_ENABLED_KEY = "transcript_caching_enabled"
 
         fun rowKey(scope: CacheScope, id: DurableSessionId): String =
@@ -438,6 +522,11 @@ private data class StoredSummary(
         )
     }
 }
+
+@Serializable
+private data class StoredTranscript(
+    val messages: List<StoredMessage> = emptyList(),
+)
 
 @Serializable
 private data class StoredMessage(

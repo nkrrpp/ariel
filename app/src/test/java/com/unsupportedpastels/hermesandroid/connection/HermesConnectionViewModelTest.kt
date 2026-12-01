@@ -3901,6 +3901,14 @@ private class RecordingOfflineCacheRepository(
         nowEpochSeconds: Long,
     ) = Unit
 
+    override suspend fun readTranscript(
+        scope: CacheScope,
+        durableSessionId: DurableSessionId,
+    ): List<ChatMessage> = snapshots[scope]?.sessions
+        ?.firstOrNull { it.summary.id == durableSessionId }
+        ?.messages
+        .orEmpty()
+
     override suspend fun deleteSession(scope: CacheScope, durableSessionId: DurableSessionId) = Unit
 
     override suspend fun clearTranscriptTails(scope: CacheScope?) {
