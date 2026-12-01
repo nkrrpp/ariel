@@ -42,7 +42,9 @@ internal fun connectionDotState(
 
 /** Colour and label for one dot state; the dot is the only always-visible status. */
 internal fun connectionDotColor(state: ConnectionDotState): Color = when (state) {
-    ConnectionDotState.Connected -> Color(0xFF6B7280)
+    // Green says "awake and ready to take a message", which grey never did: grey read
+    // as idle/offline right next to amber (retrying) and red (unreachable).
+    ConnectionDotState.Connected -> Color(0xFF22C55E)
     ConnectionDotState.Reconnecting -> Color(0xFFD9A521)
     ConnectionDotState.Disconnected -> Color(0xFFDC2626)
     ConnectionDotState.SignInRequired -> Color(0xFFEA580C)
