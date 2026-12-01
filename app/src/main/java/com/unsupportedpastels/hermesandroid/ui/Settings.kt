@@ -81,6 +81,10 @@ import com.unsupportedpastels.hermesandroid.navigation.SettingsModelRoute
 import com.unsupportedpastels.hermesandroid.navigation.SettingsVoiceRoute
 import com.unsupportedpastels.hermesandroid.navigation.SettingsOfflineRoute
 import com.unsupportedpastels.hermesandroid.navigation.SettingsJobsRoute
+import com.unsupportedpastels.hermesandroid.navigation.SettingsSystemRoute
+import com.unsupportedpastels.hermesandroid.navigation.SettingsLogsRoute
+import com.unsupportedpastels.hermesandroid.navigation.SettingsSkillsRoute
+import com.unsupportedpastels.hermesandroid.navigation.SettingsMcpRoute
 import com.unsupportedpastels.hermesandroid.navigation.SettingsAccountRoute
 import kotlinx.coroutines.launch
 /**
@@ -88,14 +92,26 @@ import kotlinx.coroutines.launch
  * section route so the settings screen renders one focused area at a time
  * instead of a single long scroll.
  */
-internal enum class SettingsSection(val title: String, val summary: String) {
-    Servers("Servers", "Add, switch, or remove Hermes servers"),
-    Connection("Connection & profile", "Version, sign-in, and active profile"),
-    Model("Default model", "Model and reasoning for new chats"),
-    Voice("Voice", "Dictation and hands-free conversation"),
-    Offline("Offline & privacy", "Save conversations for offline reading"),
-    Jobs("Scheduled jobs", "Cron jobs running on this server"),
-    Account("Account", "Sign out of this server"),
+internal enum class SettingsGroup(val title: String?) {
+    Server("Server"),
+    ModelVoice("Model & voice"),
+    Operations("Operations"),
+    Data("Data"),
+    Account(null),
+}
+
+internal enum class SettingsSection(val title: String, val group: SettingsGroup) {
+    Servers("Servers", SettingsGroup.Server),
+    Connection("Connection", SettingsGroup.Server),
+    Model("Model", SettingsGroup.ModelVoice),
+    Voice("Voice", SettingsGroup.ModelVoice),
+    System("System", SettingsGroup.Operations),
+    Logs("Logs", SettingsGroup.Operations),
+    Skills("Skills", SettingsGroup.Operations),
+    Mcp("MCP", SettingsGroup.Operations),
+    Jobs("Jobs", SettingsGroup.Operations),
+    Offline("Offline", SettingsGroup.Data),
+    Account("Account", SettingsGroup.Account),
 }
 
 /** True for the settings hub or any of its section routes. */
@@ -107,6 +123,10 @@ internal fun NavKey?.isSettingsRoute(): Boolean = when (this) {
     SettingsVoiceRoute,
     SettingsOfflineRoute,
     SettingsJobsRoute,
+    SettingsSystemRoute,
+    SettingsLogsRoute,
+    SettingsSkillsRoute,
+    SettingsMcpRoute,
     SettingsAccountRoute,
     -> true
     else -> false
@@ -153,19 +173,29 @@ internal fun SettingsHubScreen(
         ) {
             SettingsSection.entries
                 .filter { it in availableSections }
-                .forEach { section ->
-                    ListItem(
-                        headlineContent = { Text(section.title) },
-                        supportingContent = { Text(section.summary) },
-                        trailingContent = {
-                            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenSection(section) }
-                            .semantics { contentDescription = "Open ${section.title} settings" },
-                    )
-                    HorizontalDivider()
+                .groupBy { it.group }
+                .forEach { (group, sections) ->
+                    group.title?.let { title ->
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp),
+                        )
+                    }
+                    sections.forEach { section ->
+                        ListItem(
+                            headlineContent = { Text(section.title) },
+                            trailingContent = {
+                                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenSection(section) }
+                                .semantics { contentDescription = "Open ${section.title} settings" },
+                        )
+                        HorizontalDivider()
+                    }
                 }
         }
     }
@@ -219,6 +249,7 @@ internal fun ServerSettingsScreen(
     onCloudSelectAgent: suspend (com.unsupportedpastels.hermesandroid.connection.CloudAgent) -> Result<Unit> = {
         Result.success(Unit)
     },
+    operations: SettingsOperations = SettingsOperations(),
 ) {
     var value by rememberSaveable(serverOrigin?.value) {
         mutableStateOf(serverOrigin?.value.orEmpty())
@@ -665,8 +696,26 @@ internal fun ServerSettingsScreen(
                 if (SettingsSection.Connection in visibleSections) {
                     HorizontalDivider()
                     ComposerSendModeItem()
+                }
+                if (SettingsSection.System in visibleSections) {
                     HorizontalDivider()
-                    ForkUpdateItem()
+                    SystemSettingsSection(
+                        snapshot = snapshot,
+                        operations = operations,
+                        serverAddress = serverOrigin?.value,
+                    )
+                }
+                if (SettingsSection.Logs in visibleSections) {
+                    HorizontalDivider()
+                    LogsSettingsSection(state = snapshot.logsState, operations = operations)
+                }
+                if (SettingsSection.Skills in visibleSections) {
+                    HorizontalDivider()
+                    SkillsSettingsSection(state = snapshot.skillsState, operations = operations)
+                }
+                if (SettingsSection.Mcp in visibleSections) {
+                    HorizontalDivider()
+                    McpSettingsSection(state = snapshot.mcpState, operations = operations)
                 }
                 if (snapshot.authenticationState == AuthenticationState.Authenticated) {
                     val scopedModelOptions = snapshot.defaultModelOptions

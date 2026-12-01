@@ -112,6 +112,16 @@ class MainActivity : ComponentActivity() {
         }
         enableEdgeToEdge()
         window.isNavigationBarContrastEnforced = false
+        // One opener shared by the visible "Sign in" button and the automatic Cloud hand-off.
+        val openSignInBrowser: suspend (String) -> Unit = { authorizationUrl ->
+            launchBrowserAndAwaitReturn(HermesWindowFocus.state) {
+                startActivity(Intent(Intent.ACTION_VIEW, authorizationUrl.toUri()))
+            }
+        }
+        connectionViewModel.supplyBrowserOpener(openSignInBrowser)
+        val appVersion = runCatching {
+            packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
+        }.getOrDefault("")
         setContent {
             HermesAndroidTheme {
                 val snapshot by connectionViewModel.snapshots.collectAsStateWithLifecycle()
@@ -187,15 +197,7 @@ class MainActivity : ComponentActivity() {
                         SessionNotificationVisibilityRegistry.publishVisibleSession(sessionId)
                         synchronizeVisibleSessionNotifications(this)
                     },
-                    onSignIn = {
-                        connectionViewModel.signIn { authorizationUrl ->
-                            launchBrowserAndAwaitReturn(HermesWindowFocus.state) {
-                                startActivity(
-                                    Intent(Intent.ACTION_VIEW, authorizationUrl.toUri()),
-                                )
-                            }
-                        }
-                    },
+                    onSignIn = { connectionViewModel.signIn(openSignInBrowser) },
                     onPasswordSignIn = connectionViewModel::signInWithPassword,
                     onCloudSignIn = {
                         cloudViewModel.signIn { verificationUrl ->
@@ -513,8 +515,20 @@ internal fun HermesAppHost(
                 return@HermesApp Result.failure(it)
             }
             connectionViewModel?.leaveRelayMode()
-            viewModel.save(origin).await()
+            val saved = viewModel.save(origin).await()
+            if (saved.isSuccess) connectionViewModel?.requestSignInAfterCloudConnect(origin)
+            saved
         },
+        operations = com.unsupportedpastels.hermesandroid.ui.SettingsOperations(
+            appVersion = appVersion,
+            onRestartGateway = { connectionViewModel?.restartGateway() },
+            onLoadLogs = { file, level -> connectionViewModel?.loadLogs(file = file, level = level) },
+            onLoadSkills = { connectionViewModel?.loadSkills() },
+            onLoadMcp = { connectionViewModel?.loadMcpServers() },
+            onSetMcpEnabled = { name, enabled ->
+                connectionViewModel?.setMcpServerEnabled(name, enabled)
+            },
+        ),
         onLoadManagementSettings = { profile -> connectionViewModel?.loadManagementSettings(profile) },
         onRefreshDurableSessions = { archivedOnly ->
             connectionViewModel?.refreshDurableSessions(archivedOnly)

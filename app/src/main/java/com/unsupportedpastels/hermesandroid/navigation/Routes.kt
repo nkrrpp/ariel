@@ -46,6 +46,18 @@ data object SettingsOfflineRoute : NavKey
 data object SettingsJobsRoute : NavKey
 
 @Serializable
+data object SettingsSystemRoute : NavKey
+
+@Serializable
+data object SettingsLogsRoute : NavKey
+
+@Serializable
+data object SettingsSkillsRoute : NavKey
+
+@Serializable
+data object SettingsMcpRoute : NavKey
+
+@Serializable
 data object SettingsAccountRoute : NavKey
 
 @Serializable

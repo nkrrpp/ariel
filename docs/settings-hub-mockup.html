@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--foreground); font: 14px/1.45 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 520px; display: grid; gap: 18px; }
+  .group { display: grid; gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  .gh { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-foreground); margin: 0 0 6px 4px; }
+  .row { display: flex; align-items: center; gap: 10px; background: var(--card); padding: 13px 14px; }
+  .row .t { font-weight: 500; }
+  .row .sub { color: var(--muted-foreground); font-size: 12px; margin-left: auto; }
+  .row .chev { color: var(--muted-foreground); }
+  .new { font-size: 11px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--accent); color: var(--foreground); margin-left: 8px; }
+  .moved { font-size: 11px; color: var(--muted-foreground); }
+  .title { font-size: 19px; font-weight: 600; margin: 0 0 4px; }
+  .hint { color: var(--muted-foreground); font-size: 12px; margin: 0 0 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1 class="title">설정</h1>
+    <p class="hint">그룹 = 하는 일. 항목은 제목만.</p>
+  </div>
+
+  <div>
+    <div class="gh">서버</div>
+    <div class="group">
+      <div class="row"><span class="t">Servers</span><span class="chev">›</span></div>
+      <div class="row"><span class="t">Connection</span><span class="moved">대기 중 전송 포함</span><span class="chev">›</span></div>
+      <div class="row"><span class="t">Profiles</span><span class="new">new</span><span class="chev">›</span></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="gh">모델 · 음성</div>
+    <div class="group">
+      <div class="row"><span class="t">Model</span><span class="chev">›</span></div>
+      <div class="row"><span class="t">Voice</span><span class="chev">›</span></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="gh">운영</div>
+    <div class="group">
+      <div class="row"><span class="t">System</span><span class="new">new</span><span class="sub">상태 · 재시작 · 업데이트</span><span class="chev">›</span></div>
+      <div class="row"><span class="t">Logs</span><span class="new">new</span><span class="chev">›</span></div>
+      <div class="row"><span class="t">Skills</span><span class="new">new</span><span class="chev">›</span></div>
+      <div class="row"><span class="t">MCP</span><span class="new">new</span><span class="chev">›</span></div>
+      <div class="row"><span class="t">Jobs</span><span class="chev">›</span></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="gh">데이터</div>
+    <div class="group">
+      <div class="row"><span class="t">Offline</span><span class="chev">›</span></div>
+      <div class="row"><span class="t">Files</span><span class="new">new</span><span class="chev">›</span></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="gh">계정</div>
+    <div class="group">
+      <div class="row"><span class="t">Account</span><span class="chev">›</span></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

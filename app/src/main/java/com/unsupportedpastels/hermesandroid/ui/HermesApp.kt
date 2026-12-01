@@ -86,6 +86,10 @@ import com.unsupportedpastels.hermesandroid.navigation.SettingsModelRoute
 import com.unsupportedpastels.hermesandroid.navigation.SettingsVoiceRoute
 import com.unsupportedpastels.hermesandroid.navigation.SettingsOfflineRoute
 import com.unsupportedpastels.hermesandroid.navigation.SettingsJobsRoute
+import com.unsupportedpastels.hermesandroid.navigation.SettingsSystemRoute
+import com.unsupportedpastels.hermesandroid.navigation.SettingsLogsRoute
+import com.unsupportedpastels.hermesandroid.navigation.SettingsSkillsRoute
+import com.unsupportedpastels.hermesandroid.navigation.SettingsMcpRoute
 import com.unsupportedpastels.hermesandroid.navigation.SettingsAccountRoute
 import com.unsupportedpastels.hermesandroid.session.SavedSessionFilter
 import com.unsupportedpastels.hermesandroid.share.SharePayload
@@ -144,6 +148,7 @@ fun HermesApp(
     onCloudSelectAgent: suspend (com.unsupportedpastels.hermesandroid.connection.CloudAgent) -> Result<Unit> = {
         Result.success(Unit)
     },
+    operations: SettingsOperations = SettingsOperations(),
     onLoadManagementSettings: (String) -> Unit = {},
     onRefreshDurableSessions: (Boolean) -> Unit = {},
     onSetProfileDefaultModel: suspend (ModelSelection, Boolean) -> ModelSwitchResult = { _, _ ->
@@ -496,6 +501,10 @@ fun HermesApp(
                 SettingsSection.Voice -> SettingsVoiceRoute
                 SettingsSection.Offline -> SettingsOfflineRoute
                 SettingsSection.Jobs -> SettingsJobsRoute
+                SettingsSection.System -> SettingsSystemRoute
+                SettingsSection.Logs -> SettingsLogsRoute
+                SettingsSection.Skills -> SettingsSkillsRoute
+                SettingsSection.Mcp -> SettingsMcpRoute
                 SettingsSection.Account -> SettingsAccountRoute
             },
         )
@@ -651,6 +660,7 @@ fun HermesApp(
                     onCloudSignOut = onCloudSignOut,
                     onCloudSelectOrg = onCloudSelectOrg,
                     onCloudSelectAgent = onCloudSelectAgent,
+                    operations = operations,
                 )
             }
             Box(
@@ -922,7 +932,9 @@ fun HermesApp(
                 val available = if (authed) {
                     SettingsSection.entries.toSet()
                 } else {
-                    setOf(SettingsSection.Servers)
+                    // System stays reachable while signed out: its sign-in diagnostics are exactly
+                    // what a looping sign-in needs, and it needs no token to render them.
+                    setOf(SettingsSection.Servers, SettingsSection.System)
                 }
                 SettingsHubScreen(
                     availableSections = available,
@@ -950,6 +962,18 @@ fun HermesApp(
             }
             entry<SettingsJobsRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
                 renderSettingsSection(SettingsSection.Jobs)
+            }
+            entry<SettingsSystemRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
+                renderSettingsSection(SettingsSection.System)
+            }
+            entry<SettingsLogsRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
+                renderSettingsSection(SettingsSection.Logs)
+            }
+            entry<SettingsSkillsRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
+                renderSettingsSection(SettingsSection.Skills)
+            }
+            entry<SettingsMcpRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
+                renderSettingsSection(SettingsSection.Mcp)
             }
             entry<SettingsAccountRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
                 renderSettingsSection(SettingsSection.Account)
