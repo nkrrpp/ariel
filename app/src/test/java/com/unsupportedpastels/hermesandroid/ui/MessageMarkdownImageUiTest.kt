@@ -44,6 +44,7 @@ class MessageMarkdownImageUiTest {
 
         composeRule.setContent {
             CompositionLocalProvider(LocalManagedImageScope provides "test:inline-markdown-images") {
+                ProvideAndroidMarkdownMedia {
                 HermesAndroidTheme {
                     MarkdownMessage(
                         text = "Before\n\nMEDIA:$mediaPath\n\nMiddle ![chart]($markdownPath) after",
@@ -53,6 +54,7 @@ class MessageMarkdownImageUiTest {
                         },
                     )
                 }
+            }
             }
         }
 
