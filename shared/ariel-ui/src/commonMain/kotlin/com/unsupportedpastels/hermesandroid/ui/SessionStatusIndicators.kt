@@ -39,7 +39,7 @@ import com.unsupportedpastels.hermesandroid.gateway.ChatSessionSnapshot
 import com.unsupportedpastels.hermesandroid.gateway.UsageWindow
 import com.unsupportedpastels.hermesandroid.theme.LocalHermesSemanticColors
 
-internal fun sessionContextPercent(chat: ChatSessionSnapshot): Double? {
+public fun sessionContextPercent(chat: ChatSessionSnapshot): Double? {
     chat.sessionUsage?.let { usage ->
         usage.contextPercent?.let { return it }
         val used = usage.contextUsedTokens
@@ -50,7 +50,7 @@ internal fun sessionContextPercent(chat: ChatSessionSnapshot): Double? {
 }
 
 @Composable
-internal fun SessionContextRing(
+public fun SessionContextRing(
     percent: Double?,
     artifactCount: Int,
     onClick: () -> Unit,
@@ -104,7 +104,7 @@ internal fun SessionContextRing(
  * host reports no windows; tapping opens the three-window sheet.
  */
 @Composable
-internal fun SessionUsageGlyph(windows: List<UsageWindow>, onClick: () -> Unit) {
+public fun SessionUsageGlyph(windows: List<UsageWindow>, onClick: () -> Unit) {
     val today = windows.firstOrNull { it.label == "Today" } ?: windows.firstOrNull() ?: return
     val used = today.usedPercent
     val color = when {
@@ -140,7 +140,7 @@ internal fun SessionUsageGlyph(windows: List<UsageWindow>, onClick: () -> Unit) 
 }
 
 @Composable
-internal fun RunStatusPill(status: RunStatus) {
+public fun RunStatusPill(status: RunStatus) {
     Surface(
         shape = RoundedCornerShape(50),
         color = MaterialTheme.colorScheme.tertiaryContainer,
@@ -172,7 +172,7 @@ internal fun RunStatusPill(status: RunStatus) {
 }
 
 @Composable
-internal fun RunToolRowContent(tool: RunToolRow) {
+public fun RunToolRowContent(tool: RunToolRow) {
     val semanticColors = LocalHermesSemanticColors.current
     val toolContext = tool.context?.takeIf(String::isNotBlank)
     val toolSummary = tool.summary?.takeIf(String::isNotBlank)
@@ -257,7 +257,7 @@ internal fun RunToolRowContent(tool: RunToolRow) {
  * are, so the header does not grow a permanent icon for a feature used occasionally.
  */
 @Composable
-internal fun SessionBuildGlyph(activeCount: Int, onClick: () -> Unit) {
+public fun SessionBuildGlyph(activeCount: Int, onClick: () -> Unit) {
     IconButton(
         onClick = onClick,
         modifier = Modifier

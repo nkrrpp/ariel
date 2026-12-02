@@ -30,6 +30,9 @@ kotlin {
   sourceSets {
     commonMain.dependencies {
       implementation(project(":shared:ariel-core"))
+      implementation(project(":shared:ariel-gateway"))
+      // 아이콘: JB 는 1.7.3 이 마지막 배포라 명시 좌표로 고정한다(벡터 데이터만 담긴 아티팩트).
+      implementation("org.jetbrains.compose.material:material-icons-extended:1.7.3")
       implementation(libs.kotlinx.serialization.json)
       implementation(compose.runtime)
       implementation(compose.foundation)
@@ -38,6 +41,10 @@ kotlin {
     }
     commonTest.dependencies {
       implementation(libs.kotlin.test)
+    }
+    // dropUnlessResumed: 안드로이드에서만 화면 전환 중 재클릭을 막는다.
+    androidMain.dependencies {
+      implementation(libs.androidx.lifecycle.runtime.compose)
     }
     // 데스크톱에서도 같은 화면이 실제로 그려지는지 확인한다 (폰 로보렉트릭 테스트의 대응물).
     val desktopTest by getting {

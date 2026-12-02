@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.net.toUri
@@ -55,6 +56,10 @@ import com.unsupportedpastels.hermesandroid.share.SharePayload
 import com.unsupportedpastels.hermesandroid.share.nextShareRequestId
 import com.unsupportedpastels.hermesandroid.share.parseIncomingShare
 import com.unsupportedpastels.hermesandroid.theme.HermesAndroidTheme
+import com.unsupportedpastels.hermesandroid.ui.RemoteMediaImage
+import com.unsupportedpastels.hermesandroid.ui.MarkdownMediaRenderers
+import com.unsupportedpastels.hermesandroid.ui.ManagedVideoBlock
+import com.unsupportedpastels.hermesandroid.ui.LocalMarkdownMediaRenderers
 import com.unsupportedpastels.hermesandroid.ui.HermesApp
 import com.unsupportedpastels.hermesandroid.ui.PaneLayoutPreferencesViewModel
 import com.unsupportedpastels.hermesandroid.ui.ProjectDockState
@@ -122,6 +127,17 @@ class MainActivity : ComponentActivity() {
         }
         connectionViewModel.supplyBrowserOpener(openSignInBrowser)
         setContent {
+            // 화면 코드는 공유 모듈에 있고, 이미지·영상만 플랫폼 렌더러를 주입한다.
+            CompositionLocalProvider(
+                LocalMarkdownMediaRenderers provides MarkdownMediaRenderers(
+                    image = { source, load -> RemoteMediaImage(source = source, loadManagedImage = load) },
+                    video = { source, load, peek -> ManagedVideoBlock(
+                        source = source,
+                        onLoadManagedVideo = load,
+                        onPeekManagedVideo = peek,
+                    ) },
+                ),
+            ) {
             HermesAndroidTheme {
                 val snapshot by connectionViewModel.snapshots.collectAsStateWithLifecycle()
                 NotificationPermissionEffect(snapshot) {
@@ -236,6 +252,7 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+            }
     }
 
     override fun onNewIntent(intent: Intent) {

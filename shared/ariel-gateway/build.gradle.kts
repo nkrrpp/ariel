@@ -28,7 +28,6 @@ kotlin {
   sourceSets {
     commonMain.dependencies {
       implementation(project(":shared:ariel-core"))
-      implementation(project(":shared:ariel-ui"))
       implementation(libs.kotlinx.serialization.json)
       implementation(libs.kotlinx.coroutines.core)
       implementation(libs.ktor.client.core)

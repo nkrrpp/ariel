@@ -12,7 +12,7 @@ import com.unsupportedpastels.hermesandroid.gateway.ChatMessageRole
  * which the transcript then showed as "the previous answer again". Streaming rows are never
  * touched: only a finished reply that repeats the finished reply before it is dropped.
  */
-internal fun List<ChatMessage>.collapseRepeatedReplies(): List<ChatMessage> {
+public fun List<ChatMessage>.collapseRepeatedReplies(): List<ChatMessage> {
     if (size < 2) return this
     val collapsed = ArrayList<ChatMessage>(size)
     for (message in this) {

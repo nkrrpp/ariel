@@ -59,9 +59,9 @@ import com.unsupportedpastels.ariel.core.artifacts.ManagedImageFormatPolicy
 import com.unsupportedpastels.ariel.core.artifacts.MarkdownFenceSegmentKind
 import com.unsupportedpastels.ariel.core.artifacts.MarkdownPresentationPolicy
 
-internal sealed interface MarkdownBlock
+public sealed interface MarkdownBlock
 
-internal enum class MarkdownTextKind {
+public enum class MarkdownTextKind {
     Paragraph,
     Heading,
     Bullet,
@@ -69,7 +69,7 @@ internal enum class MarkdownTextKind {
     Quote,
 }
 
-internal data class MarkdownInline(
+public data class MarkdownInline(
     val text: String,
     val bold: Boolean = false,
     val italic: Boolean = false,
@@ -78,7 +78,7 @@ internal data class MarkdownInline(
     val link: String? = null,
 )
 
-internal data class MarkdownTextBlock(
+public data class MarkdownTextBlock(
     val inlines: List<MarkdownInline>,
     val kind: MarkdownTextKind = MarkdownTextKind.Paragraph,
     val prefix: String? = null,
@@ -88,39 +88,39 @@ internal data class MarkdownTextBlock(
     val plainText: String = inlines.joinToString(separator = "") { it.text }
 }
 
-internal data class MarkdownCodeBlock(
+public data class MarkdownCodeBlock(
     val code: String,
     val language: String? = null,
 ) : MarkdownBlock
 
-internal data class MarkdownImageBlock(
+public data class MarkdownImageBlock(
     val url: String,
 ) : MarkdownBlock
 
-internal data class MarkdownVideoBlock(
+public data class MarkdownVideoBlock(
     val url: String,
 ) : MarkdownBlock
 
-internal enum class MarkdownTableAlignment {
+public enum class MarkdownTableAlignment {
     Start,
     Center,
     End,
 }
 
-internal data class MarkdownTableCell(
+public data class MarkdownTableCell(
     val inlines: List<MarkdownInline>,
 ) {
     val plainText: String = inlines.joinToString(separator = "") { it.text }
 }
 
-internal data class MarkdownTableBlock(
+public data class MarkdownTableBlock(
     val header: List<MarkdownTableCell>,
     val alignments: List<MarkdownTableAlignment>,
     val rows: List<List<MarkdownTableCell>>,
 ) : MarkdownBlock
 
 /** Quote handed to the annotation composer when a block is tapped. */
-internal fun markdownBlockQuote(block: MarkdownBlock): String = when (block) {
+public fun markdownBlockQuote(block: MarkdownBlock): String = when (block) {
     is MarkdownTextBlock -> block.plainText
     is MarkdownCodeBlock -> block.code
     is MarkdownImageBlock -> block.url
@@ -239,7 +239,7 @@ private fun tableCells(values: List<String>, columnCount: Int): List<MarkdownTab
         MarkdownTableCell(parseMarkdownInlines(values.getOrElse(column) { "" }))
     }
 
-internal fun compactEmbeddedPayloads(source: String): String {
+public fun compactEmbeddedPayloads(source: String): String {
     val text = imageAttachmentMarkerPattern.replace(source, "")
     val output = StringBuilder(text.length.coerceAtMost(MESSAGE_RENDER_CHUNK_CHARS))
     var cursor = 0
@@ -293,11 +293,11 @@ private fun Char.isBase64PayloadCharacter(): Boolean =
  * contain unclosed fences, half-built tables, or unterminated inline markers and
  * must render as plain text until more of the stream arrives.
  */
-internal fun stableMarkdownPrefixLength(text: String): Int {
+public fun stableMarkdownPrefixLength(text: String): Int {
     return MarkdownPresentationPolicy.stablePrefixLength(text)
 }
 
-internal fun parseMessageMarkdown(source: String): List<MarkdownBlock> =
+public fun parseMessageMarkdown(source: String): List<MarkdownBlock> =
     ArtifactExtractor.orderedManagedImageSegments(source, ManagedImageFormatPolicy.Android).flatMap { content ->
         when (content.kind) {
             ManagedImageContentSegmentKind.Image -> listOfNotNull(content.source?.let(::MarkdownImageBlock))
@@ -563,7 +563,7 @@ private fun parseMarkdownInlines(text: String, inherited: InlineState = InlineSt
 }
 
 @Composable
-internal fun MarkdownMessage(
+public fun MarkdownMessage(
     text: String,
     modifier: Modifier = Modifier,
     loadManagedImage: (suspend (String) -> ByteArray)? = null,
@@ -645,14 +645,14 @@ internal fun MarkdownMessage(
                         when (block) {
                             is MarkdownTextBlock -> MarkdownText(block)
                             is MarkdownCodeBlock -> MarkdownCode(block)
-                            is MarkdownImageBlock -> RemoteMediaImage(
-                                source = block.url,
-                                loadManagedImage = loadManagedImage,
+                            is MarkdownImageBlock -> LocalMarkdownMediaRenderers.current.image(
+                                block.url,
+                                loadManagedImage,
                             )
-                            is MarkdownVideoBlock -> ManagedVideoBlock(
-                                source = block.url,
-                                onLoadManagedVideo = loadManagedVideo,
-                                onPeekManagedVideo = peekManagedVideo,
+                            is MarkdownVideoBlock -> LocalMarkdownMediaRenderers.current.video(
+                                block.url,
+                                loadManagedVideo,
+                                peekManagedVideo,
                             )
                             is MarkdownTableBlock -> MarkdownTable(block)
                         }

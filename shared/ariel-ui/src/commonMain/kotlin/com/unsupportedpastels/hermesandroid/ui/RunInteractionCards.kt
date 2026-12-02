@@ -45,7 +45,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.dropUnlessResumed
 import com.unsupportedpastels.hermesandroid.app.ApprovalInteraction
 import com.unsupportedpastels.hermesandroid.app.ClarificationInteraction
 import com.unsupportedpastels.hermesandroid.app.RunInteractionLifecycle
@@ -61,7 +60,7 @@ import com.unsupportedpastels.ariel.core.transcript.TranscriptPresentationPolicy
  * one-line preview of the reasoning, expanding to the full text inline.
  */
 @Composable
-internal fun ThinkingBlock(
+public fun ThinkingBlock(
     reasoning: String,
     streaming: Boolean,
     expanded: Boolean,
@@ -130,7 +129,7 @@ internal fun ThinkingBlock(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ClarificationCard(
+public fun ClarificationCard(
     durableSessionId: DurableSessionId,
     interaction: ClarificationInteraction,
     onResponse: (requestId: String, questionId: String?, answer: String) -> Unit,
@@ -276,7 +275,7 @@ internal fun ClarificationCard(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ApprovalCard(
+public fun ApprovalCard(
     durableSessionId: DurableSessionId,
     interaction: ApprovalInteraction,
     onResponse: (String, Boolean) -> Unit,
@@ -348,7 +347,7 @@ internal fun ApprovalCard(
                 ) {
                     interaction.choices.forEach { choice ->
                         FilledTonalButton(
-                            onClick = dropUnlessResumed {
+                            onClick = resumedClick {
                                 onResponse(choice, false)
                             },
                         ) {
@@ -365,7 +364,7 @@ internal fun ApprovalCard(
 }
 
 @Composable
-internal fun SecureBlockingCard(
+public fun SecureBlockingCard(
     interaction: UnsupportedBlockingInteraction,
     onResponse: (UnsupportedBlockingKind, String, String) -> Unit,
 ) {

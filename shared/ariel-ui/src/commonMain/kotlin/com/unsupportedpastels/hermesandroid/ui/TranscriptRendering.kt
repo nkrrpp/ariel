@@ -52,7 +52,7 @@ import com.unsupportedpastels.hermesandroid.theme.LocalHermesSemanticColors
 import com.unsupportedpastels.ariel.core.transcript.TranscriptPresentationPolicy
 
 /** Native identities and payloads retained around the shared turn policy. */
-internal sealed interface FoldedEntry {
+public sealed interface FoldedEntry {
     data class Single(val index: Int, val message: ChatMessage) : FoldedEntry
     data class TurnActivity(
         val steps: List<IndexedChatMessage>,
@@ -61,7 +61,7 @@ internal sealed interface FoldedEntry {
     ) : FoldedEntry
 }
 
-internal fun foldTranscriptTurns(messages: List<ChatMessage>, turnActive: Boolean): List<FoldedEntry> {
+public fun foldTranscriptTurns(messages: List<ChatMessage>, turnActive: Boolean): List<FoldedEntry> {
     val rows = messages.mapIndexed { index, message ->
         TranscriptRow(index.toLong(), message.role.name.lowercase(), message.text,
             completed = !message.isStreaming, reasoningText = message.reasoningText,
@@ -84,7 +84,7 @@ internal fun foldTranscriptTurns(messages: List<ChatMessage>, turnActive: Boolea
     }
 }
 
-internal fun foldedEntryKey(entry: FoldedEntry, chat: ChatSessionSnapshot): String {
+public fun foldedEntryKey(entry: FoldedEntry, chat: ChatSessionSnapshot): String {
     val presentation = chat.transcriptPresentation?.takeIf { it.messages === chat.messages }
     fun rowIdentity(index: Int): String? = presentation?.state?.rows?.getOrNull(index)?.id?.let { "row:$it" }
     return when (entry) {
@@ -98,7 +98,7 @@ internal fun foldedEntryKey(entry: FoldedEntry, chat: ChatSessionSnapshot): Stri
 }
 
 @Composable
-internal fun TurnActivityGroup(
+public fun TurnActivityGroup(
     entry: FoldedEntry.TurnActivity,
     expanded: Boolean,
     onToggle: () -> Unit,
@@ -200,13 +200,13 @@ internal fun TurnActivityGroup(
 }
 
 /** A transcript message paired with its stable index in the source list. */
-internal data class IndexedChatMessage(val index: Int, val message: ChatMessage)
+public data class IndexedChatMessage(val index: Int, val message: ChatMessage)
 
 /**
  * A renderable transcript unit: either a single non-tool message or a run of
  * consecutive tool messages that collapse into one dropdown.
  */
-internal sealed interface TranscriptEntry {
+public sealed interface TranscriptEntry {
     data class Single(val index: Int, val message: ChatMessage) : TranscriptEntry
 
     data class ToolRun(val tools: List<IndexedChatMessage>) : TranscriptEntry
@@ -222,7 +222,7 @@ internal sealed interface TranscriptEntry {
 }
 
 /** Retained reducer IDs survive streaming and removal of earlier rows. */
-internal fun transcriptEntryKey(entry: TranscriptEntry, chat: ChatSessionSnapshot): String {
+public fun transcriptEntryKey(entry: TranscriptEntry, chat: ChatSessionSnapshot): String {
     val index = when (entry) {
         is TranscriptEntry.Single -> entry.index
         is TranscriptEntry.ToolRun -> entry.tools.first().index
@@ -247,7 +247,7 @@ internal fun transcriptEntryKey(entry: TranscriptEntry, chat: ChatSessionSnapsho
  * historical presentation even when a separate live activity card is present;
  * the current DTO does not carry an exact identity for safe suppression.
  */
-internal fun coalesceTranscriptEntries(messages: List<ChatMessage>, withinTurnActivity: Boolean = false): List<TranscriptEntry> {
+public fun coalesceTranscriptEntries(messages: List<ChatMessage>, withinTurnActivity: Boolean = false): List<TranscriptEntry> {
     val rows = messages.mapIndexed { index, message ->
         com.unsupportedpastels.ariel.core.transcript.TranscriptRow(
             id = index.toLong(),
@@ -281,7 +281,7 @@ internal fun coalesceTranscriptEntries(messages: List<ChatMessage>, withinTurnAc
  * prose has not arrived while an observed child is still active. This never
  * appends a synthetic transcript message.
  */
-internal fun missingFinalResponseNotice(
+public fun missingFinalResponseNotice(
     messages: List<ChatMessage>,
     activeChildCount: Int,
     parentTurnSending: Boolean,
@@ -307,7 +307,7 @@ internal fun missingFinalResponseNotice(
  * " · " context separator (see `transcriptToolText` on the ViewModel). Falls
  * back to the trimmed text when no separator is present.
  */
-internal fun transcriptToolName(text: String): String =
+public fun transcriptToolName(text: String): String =
     text.substringBefore(" · ").trim().ifEmpty { text.trim() }
 
 /**
@@ -316,7 +316,7 @@ internal fun transcriptToolName(text: String): String =
  * unique tool names, and the per-tool rows only when expanded.
  */
 @Composable
-internal fun ToolActivityGroup(
+public fun ToolActivityGroup(
     tools: List<RunToolRow>,
     expanded: Boolean,
     onToggle: () -> Unit,
@@ -395,7 +395,7 @@ internal fun ToolActivityGroup(
  * markdown content inline.
  */
 @Composable
-internal fun ToolMessageBlock(
+public fun ToolMessageBlock(
     text: String,
     expanded: Boolean,
     onToggle: () -> Unit,
@@ -472,7 +472,7 @@ internal fun ToolMessageBlock(
  * tool rows, each independently expandable to its full result.
  */
 @Composable
-internal fun TranscriptToolRunGroup(
+public fun TranscriptToolRunGroup(
     tools: List<IndexedChatMessage>,
     expanded: Boolean,
     onToggle: () -> Unit,
@@ -555,7 +555,7 @@ internal fun TranscriptToolRunGroup(
  * Expanding reveals each thinking block and tool result in original order.
  */
 @Composable
-internal fun WorkBurstGroup(
+public fun WorkBurstGroup(
     reasoning: List<IndexedChatMessage>,
     tools: List<IndexedChatMessage>,
     expanded: Boolean,
