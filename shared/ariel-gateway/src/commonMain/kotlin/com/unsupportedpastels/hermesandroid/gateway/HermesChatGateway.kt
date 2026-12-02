@@ -48,11 +48,11 @@ const val HERMES_CHAT_MAX_FRAME_BYTES = 36 * 1024 * 1024
 private const val MAX_CONFIGURED_FRAME_BYTES = HERMES_CHAT_MAX_FRAME_BYTES
 private const val DEFAULT_MAX_FRAME_BYTES = MAX_CONFIGURED_FRAME_BYTES
 private const val MAX_EVENT_BUFFER = 128
-internal const val HERMES_CHAT_MAX_EVENT_ID_CHARS = ChatEventDecoder.MAX_EVENT_ID_CHARS
-internal const val HERMES_CHAT_MAX_EVENT_NAME_CHARS = ChatEventDecoder.MAX_EVENT_NAME_CHARS
-internal const val HERMES_CHAT_MAX_EVENT_TEXT_CHARS = ChatEventDecoder.MAX_EVENT_TEXT_CHARS
+const val HERMES_CHAT_MAX_EVENT_ID_CHARS = ChatEventDecoder.MAX_EVENT_ID_CHARS
+const val HERMES_CHAT_MAX_EVENT_NAME_CHARS = ChatEventDecoder.MAX_EVENT_NAME_CHARS
+const val HERMES_CHAT_MAX_EVENT_TEXT_CHARS = ChatEventDecoder.MAX_EVENT_TEXT_CHARS
 const val HERMES_CHAT_MAX_MESSAGE_TEXT_CHARS = ChatEventDecoder.MAX_MESSAGE_TEXT_CHARS
-internal const val HERMES_CHAT_MAX_EVENT_CHOICE_CHARS = ChatEventDecoder.MAX_EVENT_CHOICE_CHARS
+const val HERMES_CHAT_MAX_EVENT_CHOICE_CHARS = ChatEventDecoder.MAX_EVENT_CHOICE_CHARS
 private const val MAX_PROJECT_PREVIEW_LIMIT = 3
 private const val MAX_PROJECT_SESSION_LIMIT = 500
 
@@ -119,7 +119,7 @@ private data class PendingApproval(
         )
 }
 
-class HermesChatConnection internal constructor(
+class HermesChatConnection constructor(
     private val socket: HermesChatSocket,
     private val maxFrameBytes: Int,
     parentScope: CoroutineScope,

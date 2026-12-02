@@ -22,10 +22,10 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
-internal fun parseInteractionResponse(result: JsonObject): HermesChatResponse =
+fun parseInteractionResponse(result: JsonObject): HermesChatResponse =
     HermesChatResponse(decodeShared { RpcResultDecoder.interactionResponse(result.toString()) }.toAndroidStatus())
 
-internal fun parseModelOptions(result: JsonObject): ModelOptions {
+fun parseModelOptions(result: JsonObject): ModelOptions {
     val decoded = RpcResultDecoder.modelOptions(result.toString())
     return ModelOptions(
         current = decoded.current?.let { ModelSelection(it.provider, it.model) },
@@ -42,7 +42,7 @@ internal fun parseModelOptions(result: JsonObject): ModelOptions {
     )
 }
 
-internal fun parseResumeResult(
+fun parseResumeResult(
     result: JsonObject,
     requestedDurableSessionId: DurableSessionId,
 ): ResumedChatSession {
@@ -70,13 +70,13 @@ internal fun parseResumeResult(
  * A resume hands back durable rows; after a gateway restart the same `message_uid`
  * is re-inserted, so the transcript draws twins. Keep the newest row per uid.
  */
-internal fun List<JsonObject>.dedupeRepeatedMessageUids(): List<JsonObject> {
+fun List<JsonObject>.dedupeRepeatedMessageUids(): List<JsonObject> {
     val keep = TranscriptRowDedupe.keepLastPerUid(map { it.stringValue("message_uid") }).toSet()
     if (keep.size == size) return this
     return filterIndexed { index, _ -> index in keep }
 }
 
-internal fun parseProjectTreeResult(result: JsonObject): ProjectTreeResult {
+fun parseProjectTreeResult(result: JsonObject): ProjectTreeResult {
     val projects = (result["projects"] as? JsonArray)
         .orEmpty()
         .mapNotNull { element -> parseProjectSummary(element as? JsonObject) }
@@ -97,7 +97,7 @@ internal fun parseProjectTreeResult(result: JsonObject): ProjectTreeResult {
     return ProjectTreeResult(projects, activeProjectId, scopedSessionIds)
 }
 
-internal fun parseProjectSessionsResult(
+fun parseProjectSessionsResult(
     result: JsonObject,
     requestedProjectId: ProjectId,
 ): ProjectSessionsResult {
@@ -139,7 +139,7 @@ private fun projectSessionRows(
     for (row in (result["sessions"] as? JsonArray).orEmpty()) yield(row)
 }
 
-internal fun parseProjectSummary(
+fun parseProjectSummary(
     value: JsonObject?,
     fallbackId: ProjectId? = null,
     fallbackSessionCount: Int = 0,
@@ -217,7 +217,7 @@ private val todoJson = Json { ignoreUnknownKeys = true }
  * Parse only that bounded, typed shape; never turn arbitrary tool text into
  * activity state.
  */
-internal fun JsonObject.boundedTodoItems(): List<RunTodoItem>? {
+fun JsonObject.boundedTodoItems(): List<RunTodoItem>? {
     val name = stringValue("name")
     val todoTool = name == "todo" || name == "todo_list"
     if (!todoTool && !(name == null && containsKey("todos"))) return null
@@ -272,7 +272,7 @@ private fun JsonObject.boundedTodoItem(): RunTodoItem? {
     return RunTodoItem(id = id, content = content, status = status)
 }
 
-internal fun sameHostPath(first: String, second: String): Boolean {
+fun sameHostPath(first: String, second: String): Boolean {
     fun normalized(value: String): String {
         val slashed = value.replace('\\', '/')
         val trimmed = slashed.trimEnd('/').ifEmpty { "/" }
@@ -281,7 +281,7 @@ internal fun sameHostPath(first: String, second: String): Boolean {
     return normalized(first) == normalized(second)
 }
 
-internal fun boundedRpcInput(
+fun boundedRpcInput(
     value: String,
     maxChars: Int,
     label: String,
@@ -292,7 +292,7 @@ internal fun boundedRpcInput(
     return value
 }
 
-internal fun boundedModelInput(value: String, maxChars: Int, label: String): String {
+fun boundedModelInput(value: String, maxChars: Int, label: String): String {
     val bounded = boundedRpcInput(value.trim(), maxChars, label)
     if (bounded.hasControlCharacters() || bounded.any(Char::isWhitespace) || bounded.startsWith('-')) {
         throw HermesChatProtocolException("Hermes $label was invalid")
@@ -300,25 +300,25 @@ internal fun boundedModelInput(value: String, maxChars: Int, label: String): Str
     return bounded
 }
 
-internal fun String.hasControlCharacters(): Boolean = any(Char::isISOControl)
+fun String.hasControlCharacters(): Boolean = any(Char::isISOControl)
 
-internal fun JsonObject.boundedRequired(name: String, maxChars: Int): String? =
+fun JsonObject.boundedRequired(name: String, maxChars: Int): String? =
     stringValue(name)
         ?.trim()
         ?.takeIf { it.isNotEmpty() && it.length <= maxChars }
 
-internal fun JsonObject.boundedOptional(name: String, maxChars: Int): String? =
+fun JsonObject.boundedOptional(name: String, maxChars: Int): String? =
     stringValue(name)
         ?.trim()
         ?.takeIf(String::isNotEmpty)
         ?.take(maxChars)
 
-internal fun JsonObject.boundedProcessRequired(name: String, maxChars: Int): String? =
+fun JsonObject.boundedProcessRequired(name: String, maxChars: Int): String? =
     stringValue(name)
         ?.trim()
         ?.takeIf { it.isNotEmpty() && it.length <= maxChars && it.isSafeProcessText() }
 
-internal fun JsonObject.boundedProcessOptional(name: String, maxChars: Int): String? =
+fun JsonObject.boundedProcessOptional(name: String, maxChars: Int): String? =
     stringValue(name)
         ?.takeIf { it.isNotEmpty() && it.length <= maxChars && it.isSafeProcessText() }
 
@@ -328,7 +328,7 @@ private fun String.isSafeProcessText(): Boolean = all {
 
 
 /** Tolerantly parsed `session.account_usage`: strings the host already formatted. */
-internal fun parseAccountUsage(result: JsonObject): AccountUsage = AccountUsage(
+fun parseAccountUsage(result: JsonObject): AccountUsage = AccountUsage(
     lines = (result["lines"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull },
     nousLines = (result["nous_lines"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull },
     nousRoute = (result["nous_route"] as? JsonPrimitive)?.booleanOrNull == true,
@@ -340,7 +340,7 @@ private val USAGE_WINDOW_LINE = Regex("""^(Today|This week|This month)\s+\[[^\]]
 /** `2d 7h`, `11h`, `45m` → minutes. The host writes the reset countdown, never a timestamp. */
 private val RESET_COUNTDOWN = Regex("""(?:(\d+)\s*d)?\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?""")
 
-internal fun resetMinutes(text: String?): Long? {
+fun resetMinutes(text: String?): Long? {
     val note = text?.trim() ?: return null
     if (!note.contains("reset", ignoreCase = true)) return null
     val match = RESET_COUNTDOWN.find(note.substringAfter(" in ", "").trim()) ?: return null
@@ -357,7 +357,7 @@ internal fun resetMinutes(text: String?): Long? {
  * Text is the only carrier: the numeric `nous_usage` model is absent whenever the portal balance
  * is unavailable, but these lines are rendered from the same read and always carry a percentage.
  */
-internal fun usageWindows(usage: AccountUsage): List<UsageWindow> =
+fun usageWindows(usage: AccountUsage): List<UsageWindow> =
     usage.nousLines.mapNotNull { line ->
         val match = USAGE_WINDOW_LINE.matchEntire(line.trim()) ?: return@mapNotNull null
         val resetNote = match.groupValues.getOrNull(3)?.trim()?.takeIf { it.isNotEmpty() }
@@ -373,7 +373,7 @@ internal fun usageWindows(usage: AccountUsage): List<UsageWindow> =
  * Tolerantly parsed `command.dispatch` result: the host answers a directive, not
  * free text, so an unknown ``type`` must be rejected rather than rendered.
  */
-internal fun parseCommandDispatch(value: JsonObject?): CommandDispatch? {
+fun parseCommandDispatch(value: JsonObject?): CommandDispatch? {
     val type = when (value?.stringValue("type")?.lowercase()) {
         "exec" -> CommandDispatchType.Exec
         "plugin" -> CommandDispatchType.Plugin
@@ -393,23 +393,23 @@ internal fun parseCommandDispatch(value: JsonObject?): CommandDispatch? {
     )
 }
 
-internal fun JsonObject.stringValue(name: String): String? =
+fun JsonObject.stringValue(name: String): String? =
     (this[name] as? JsonPrimitive)?.contentOrNull
 
-internal fun JsonObject.booleanValue(name: String): Boolean? =
+fun JsonObject.booleanValue(name: String): Boolean? =
     (this[name] as? JsonPrimitive)?.booleanOrNull
 
-internal fun JsonObject.longValue(name: String): Long? =
+fun JsonObject.longValue(name: String): Long? =
     (this[name] as? JsonPrimitive)?.longOrNull
 
 /** Runs a shared decoder and surfaces its rejection as the Android protocol exception. */
-internal inline fun <T> decodeShared(block: () -> T): T = try {
+inline fun <T> decodeShared(block: () -> T): T = try {
     block()
 } catch (rejected: RpcResultException) {
     throw HermesChatProtocolException(rejected.message ?: "Hermes response was incomplete")
 }
 
-internal fun InteractionStatus.toAndroidStatus(): HermesChatResponseStatus = when (this) {
+fun InteractionStatus.toAndroidStatus(): HermesChatResponseStatus = when (this) {
     InteractionStatus.Ok -> HermesChatResponseStatus.Ok
     InteractionStatus.Expired -> HermesChatResponseStatus.Expired
     InteractionStatus.Interrupted -> HermesChatResponseStatus.Interrupted
@@ -420,5 +420,5 @@ internal fun InteractionStatus.toAndroidStatus(): HermesChatResponseStatus = whe
 private val sharedRowJson = Json { ignoreUnknownKeys = true }
 
 /** Message rows come back from the shared decoder as JSON text; the transcript restore reads objects. */
-internal fun List<String>.toJsonObjects(): List<JsonObject> =
+fun List<String>.toJsonObjects(): List<JsonObject> =
     mapNotNull { runCatching { sharedRowJson.parseToJsonElement(it) as? JsonObject }.getOrNull() }

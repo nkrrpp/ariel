@@ -231,7 +231,7 @@ fun parseCronJobRuns(
     }.distinctBy(CronJobRun::id)
 }
 
-internal fun parseSessionUsage(result: JsonObject): SessionUsage =
+fun parseSessionUsage(result: JsonObject): SessionUsage =
     RpcResultDecoder.sessionUsage(result.toString()).toAndroid()
 
 private fun SessionUsageResult.toAndroid(): SessionUsage = SessionUsage(
@@ -246,7 +246,7 @@ private fun SessionUsageResult.toAndroid(): SessionUsage = SessionUsage(
     rawInfo = rawInfo,
 )
 
-internal fun parseContextBreakdown(result: JsonObject): SessionContextBreakdown {
+fun parseContextBreakdown(result: JsonObject): SessionContextBreakdown {
     val decoded = RpcResultDecoder.contextBreakdown(result.toString())
     return SessionContextBreakdown(
         categories = decoded.categories.map { ContextBreakdownCategory(it.name, it.tokens, it.percent) },
@@ -256,7 +256,7 @@ internal fun parseContextBreakdown(result: JsonObject): SessionContextBreakdown 
     )
 }
 
-internal fun parseCompressResult(result: JsonObject): SessionCompressResult {
+fun parseCompressResult(result: JsonObject): SessionCompressResult {
     val decoded = RpcResultDecoder.compress(result.toString())
     return SessionCompressResult(
         status = decoded.status,
@@ -267,7 +267,7 @@ internal fun parseCompressResult(result: JsonObject): SessionCompressResult {
     )
 }
 
-internal fun parseBranchResult(result: JsonObject): SessionBranchResult {
+fun parseBranchResult(result: JsonObject): SessionBranchResult {
     val decoded = decodeShared { RpcResultDecoder.branch(result.toString()) }
     return SessionBranchResult(
         runtimeSessionId = decoded.runtimeSessionId?.let { value -> runCatching { RuntimeSessionId(value) }.getOrNull() },

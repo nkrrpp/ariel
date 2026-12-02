@@ -22,7 +22,7 @@ data class RelayLeaseSnapshot(
     val routingToken: String? = null,
 ) {
     fun hasLiveBinding(durableId: String, profile: String): Boolean = shared().hasLiveBinding(durableId, profile)
-    internal fun shared() = com.unsupportedpastels.ariel.core.relay.RelayLeaseSnapshot(
+    fun shared() = com.unsupportedpastels.ariel.core.relay.RelayLeaseSnapshot(
         leaseId, lastSeq, gap, reset, bindings, tasks.map { it.toString() }, truncated, routingToken)
 }
 

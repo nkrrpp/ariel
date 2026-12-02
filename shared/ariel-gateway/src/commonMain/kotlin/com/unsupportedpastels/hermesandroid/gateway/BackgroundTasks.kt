@@ -32,7 +32,7 @@ data class BackgroundTaskRow(
     fun isDismissible(now: Long): Boolean = shared().isDismissible(now)
     fun dismissalKey(): String = shared().dismissalKey()
     fun timeLabel(now: Long): String = shared().timeLabel(now)
-    internal fun shared() = com.unsupportedpastels.ariel.core.relay.BackgroundTaskRow(
+    fun shared() = com.unsupportedpastels.ariel.core.relay.BackgroundTaskRow(
         runtimeId.value, id, goal, action, status, observedAtMillis, available, identityKnown, registryConfirmedAtMillis)
 }
 
@@ -40,7 +40,7 @@ data class BackgroundTasks(
     val rows: List<BackgroundTaskRow> = emptyList(),
     private val processedEventIds: List<String> = emptyList(),
 ) {
-    internal fun shared() = com.unsupportedpastels.ariel.core.relay.BackgroundTasks(
+    fun shared() = com.unsupportedpastels.ariel.core.relay.BackgroundTasks(
         rows.map { it.shared() }, processedEventIds)
     fun activeCount(now: Long): Int = shared().activeCount(now)
     fun presentation(now: Long): com.unsupportedpastels.ariel.core.relay.BackgroundTaskPresentation =
@@ -70,7 +70,7 @@ data class BackgroundTasks(
         return if (next === current) this else next.native()
     }
     companion object {
-        internal fun fromShared(state: com.unsupportedpastels.ariel.core.relay.BackgroundTasks) = BackgroundTasks(
+        fun fromShared(state: com.unsupportedpastels.ariel.core.relay.BackgroundTasks) = BackgroundTasks(
             state.rows.map { BackgroundTaskRow(RuntimeSessionId(it.runtimeId), it.id, it.goal,
                 it.action, it.status, it.observedAtMillis, it.available, it.identityKnown, it.registryConfirmedAtMillis) },
             state.processedEventIds,
@@ -78,10 +78,10 @@ data class BackgroundTasks(
     }
 }
 
-internal fun BackgroundTaskEvent.shared() = com.unsupportedpastels.ariel.core.relay.BackgroundTaskEvent(
+fun BackgroundTaskEvent.shared() = com.unsupportedpastels.ariel.core.relay.BackgroundTaskEvent(
     sessionId.value, kind, childId, goal, action, terminalStatus, eventId, historical)
-internal fun com.unsupportedpastels.ariel.core.relay.BackgroundTasks.native() = BackgroundTasks.fromShared(this)
-internal fun com.unsupportedpastels.ariel.core.relay.BackgroundTaskEvent.native() = BackgroundTaskEvent(
+fun com.unsupportedpastels.ariel.core.relay.BackgroundTasks.native() = BackgroundTasks.fromShared(this)
+fun com.unsupportedpastels.ariel.core.relay.BackgroundTaskEvent.native() = BackgroundTaskEvent(
     RuntimeSessionId(sessionId), kind, childId, goal, action, terminalStatus, eventId, historical)
-internal fun decodeBackgroundTaskEvent(type: String, runtime: String, payload: JsonObject): BackgroundTaskEvent? =
+fun decodeBackgroundTaskEvent(type: String, runtime: String, payload: JsonObject): BackgroundTaskEvent? =
     com.unsupportedpastels.ariel.core.relay.RelayRecoveryDecoder.backgroundTaskEvent(type, runtime, payload.toString())?.native()

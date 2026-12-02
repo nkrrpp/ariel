@@ -10,8 +10,8 @@ import kotlinx.serialization.json.booleanOrNull
 
 private const val MAX_MODEL_PROVIDERS = 64
 private const val MAX_MODELS_PER_PROVIDER = 512
-internal const val MAX_MODEL_PROVIDER_CHARS = 128
-internal const val MAX_MODEL_ID_CHARS = 512
+const val MAX_MODEL_PROVIDER_CHARS = 128
+const val MAX_MODEL_ID_CHARS = 512
 
 /** A fresh, single-use ticket returned by /api/auth/ws-ticket. */
 data class WsTicket(

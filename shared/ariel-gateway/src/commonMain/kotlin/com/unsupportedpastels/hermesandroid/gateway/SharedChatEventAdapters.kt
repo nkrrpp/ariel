@@ -7,7 +7,7 @@ import com.unsupportedpastels.ariel.core.transcript.ChatEvent as SharedChatEvent
 import com.unsupportedpastels.ariel.core.transcript.UnsupportedBlockingKind as SharedBlockingKind
 
 /** Native boundary around the shared event alphabet; transport ownership stays Android-local. */
-internal fun SharedChatEvent.toAndroidEvent(todos: List<RunTodoItem>? = null): HermesChatEvent? {
+fun SharedChatEvent.toAndroidEvent(todos: List<RunTodoItem>? = null): HermesChatEvent? {
     val runtimeId = runCatching { RuntimeSessionId(sessionId) }.getOrNull() ?: return null
     return when (this) {
         is SharedChatEvent.MessageStart -> HermesChatEvent.MessageStart(runtimeId, text)
@@ -63,7 +63,7 @@ internal fun SharedChatEvent.toAndroidEvent(todos: List<RunTodoItem>? = null): H
     }
 }
 
-internal fun HermesChatEvent.toSharedEvent(): SharedChatEvent? = when (this) {
+fun HermesChatEvent.toSharedEvent(): SharedChatEvent? = when (this) {
     is HermesChatEvent.MessageStart -> SharedChatEvent.MessageStart(sessionId.value, text)
     is HermesChatEvent.MessageDelta -> SharedChatEvent.MessageDelta(sessionId.value, text)
     is HermesChatEvent.MessageComplete -> SharedChatEvent.MessageComplete(

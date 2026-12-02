@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.flow
  * only to the live subscribers, so a later collector never re-reads events that
  * somebody already consumed.
  */
-internal class ChatEventFanOut(private val capacity: Int) {
+class ChatEventFanOut(private val capacity: Int) {
     private val lock = Any()
     private val buffered = ArrayDeque<HermesChatEvent>()
     private val subscribers = mutableSetOf<Channel<HermesChatEvent>>()
