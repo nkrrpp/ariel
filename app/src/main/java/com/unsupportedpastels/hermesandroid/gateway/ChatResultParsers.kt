@@ -337,6 +337,20 @@ internal fun parseAccountUsage(result: JsonObject): AccountUsage = AccountUsage(
 /** `Today  [||        ]  15% used  ·  resets in 11h` — the host's own gauge line. */
 private val USAGE_WINDOW_LINE = Regex("""^(Today|This week|This month)\s+\[[^\]]*]\s+(\d{1,3})%\s*used\s*(?:·\s*(.+))?$""")
 
+/** `2d 7h`, `11h`, `45m` → minutes. The host writes the reset countdown, never a timestamp. */
+private val RESET_COUNTDOWN = Regex("""(?:(\d+)\s*d)?\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?""")
+
+internal fun resetMinutes(text: String?): Long? {
+    val note = text?.trim() ?: return null
+    if (!note.contains("reset", ignoreCase = true)) return null
+    val match = RESET_COUNTDOWN.find(note.substringAfter(" in ", "").trim()) ?: return null
+    val (days, hours, minutes) = match.destructured
+    if (days.isEmpty() && hours.isEmpty() && minutes.isEmpty()) return null
+    return (days.toLongOrNull() ?: 0L) * 24 * 60 +
+        (hours.toLongOrNull() ?: 0L) * 60 +
+        (minutes.toLongOrNull() ?: 0L)
+}
+
 /**
  * The plan windows inside the host's `/usage` block, tightest first.
  *
@@ -346,10 +360,12 @@ private val USAGE_WINDOW_LINE = Regex("""^(Today|This week|This month)\s+\[[^\]]
 internal fun usageWindows(usage: AccountUsage): List<UsageWindow> =
     usage.nousLines.mapNotNull { line ->
         val match = USAGE_WINDOW_LINE.matchEntire(line.trim()) ?: return@mapNotNull null
+        val resetNote = match.groupValues.getOrNull(3)?.trim()?.takeIf { it.isNotEmpty() }
         UsageWindow(
             label = match.groupValues[1],
             usedPercent = match.groupValues[2].toIntOrNull()?.coerceIn(0, 100) ?: return@mapNotNull null,
-            resetNote = match.groupValues.getOrNull(3)?.trim()?.takeIf { it.isNotEmpty() },
+            resetNote = resetNote,
+            resetInMinutes = resetMinutes(resetNote),
         )
     }.sortedByDescending { it.usedPercent }
 

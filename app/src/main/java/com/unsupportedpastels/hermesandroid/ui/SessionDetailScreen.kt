@@ -257,6 +257,7 @@ internal fun SessionDetailScreen(
     val transcriptScope = rememberCoroutineScope()
     val readAloudSession = rememberReadAloudSession(readAloud, session.id.value)
     var showSessionInsights by remember(session.id) { mutableStateOf(false) }
+    var showUsageWindows by remember(session.id) { mutableStateOf(false) }
     var showHostFiles by remember(session.id) { mutableStateOf(false) }
     var showArtifacts by remember(session.id) { mutableStateOf(false) }
     var attachmentMenuOpen by remember(session.id) { mutableStateOf(false) }
@@ -1398,10 +1399,7 @@ internal fun SessionDetailScreen(
                 )
                 SessionUsageGlyph(
                     windows = chat.accountUsage?.let(::usageWindows).orEmpty(),
-                    onClick = {
-                        showSessionInsights = true
-                        if (maintenanceAvailable) onLoadSessionInsights()
-                    },
+                    onClick = { showUsageWindows = true },
                 )
             }
         }
@@ -1423,6 +1421,12 @@ internal fun SessionDetailScreen(
             currentMessages = if (turnActive) currentMessages else emptyList(),
             loadManagedImage = { path -> onLoadManagedImage(path).getOrThrow() },
             loadManagedVideo = onLoadManagedVideo, peekManagedVideo = onPeekManagedVideo,
+        )
+    }
+    if (showUsageWindows) {
+        UsageWindowsSheet(
+            windows = chat.accountUsage?.let(::usageWindows).orEmpty(),
+            onDismiss = { showUsageWindows = false },
         )
     }
     if (showSessionInsights) {

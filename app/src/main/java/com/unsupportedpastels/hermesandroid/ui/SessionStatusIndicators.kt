@@ -98,17 +98,18 @@ internal fun SessionContextRing(
 }
 
 /**
- * The remaining-plan symbol next to the context ring: one small ring for the tightest window
- * (`Today` / `This week` / `This month`), no wording. Silent when the host reports no windows —
- * an unknown quota is not worth a glyph. Tapping opens the same insights sheet as the ring.
+ * The plan symbol next to the context ring: daily only (weekly and monthly just accumulate under
+ * it). The ring is the time already elapsed in the daily window, the number is the daily used
+ * percentage — so "85% of the day left, 15% of the quota spent" reads at a glance. Silent when the
+ * host reports no windows; tapping opens the three-window sheet.
  */
 @Composable
 internal fun SessionUsageGlyph(windows: List<UsageWindow>, onClick: () -> Unit) {
-    val tightest = windows.firstOrNull() ?: return
-    val remaining = tightest.remainingPercent
+    val today = windows.firstOrNull { it.label == "Today" } ?: windows.firstOrNull() ?: return
+    val used = today.usedPercent
     val color = when {
-        remaining <= 15 -> MaterialTheme.colorScheme.error
-        remaining <= 35 -> MaterialTheme.colorScheme.tertiary
+        used >= 90 -> MaterialTheme.colorScheme.error
+        used >= 70 -> MaterialTheme.colorScheme.tertiary
         else -> MaterialTheme.colorScheme.primary
     }
     IconButton(
@@ -116,21 +117,21 @@ internal fun SessionUsageGlyph(windows: List<UsageWindow>, onClick: () -> Unit) 
         modifier = Modifier
             .size(32.dp)
             .semantics {
-                contentDescription = "${tightest.label}: $remaining% left"
-                tightest.resetNote?.let { stateDescription = it }
+                contentDescription = "${today.label}: $used% used"
+                today.resetNote?.let { stateDescription = it }
             },
     ) {
         Box(contentAlignment = Alignment.Center) {
             CircularProgressIndicator(
-                progress = { remaining / 100f },
+                progress = { today.elapsedFraction ?: 0f },
                 modifier = Modifier.size(22.dp),
                 color = color,
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 strokeWidth = 2.5.dp,
             )
             Text(
-                "$",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                used.coerceIn(0, 99).toString(),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
             )

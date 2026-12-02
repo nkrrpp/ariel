@@ -171,8 +171,27 @@ data class UsageWindow(
     val label: String,
     val usedPercent: Int,
     val resetNote: String? = null,
+    /** Minutes until this window resets, parsed from [resetNote]; null when the host omits it. */
+    val resetInMinutes: Long? = null,
 ) {
     val remainingPercent: Int get() = (100 - usedPercent).coerceIn(0, 100)
+
+    /** Length of the window itself, so "elapsed" can be shown as a ring. */
+    val periodMinutes: Long
+        get() = when (label) {
+            "Today" -> 24L * 60L
+            "This week" -> 7L * 24L * 60L
+            "This month" -> 30L * 24L * 60L
+            else -> 24L * 60L
+        }
+
+    /** 0..1 of the window already elapsed — the glyph ring. Null while the reset is unknown. */
+    val elapsedFraction: Float?
+        get() {
+            val left = resetInMinutes ?: return null
+            val period = periodMinutes.toDouble()
+            return ((period - left) / period).toFloat().coerceIn(0f, 1f)
+        }
 }
 
 /** What a `command.dispatch` answer tells the client to do. */
