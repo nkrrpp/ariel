@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -24,6 +25,9 @@ import com.unsupportedpastels.ariel.ui.model.SessionSummary
 import com.unsupportedpastels.ariel.ui.model.validProjectWorkspacePath
 import com.unsupportedpastels.ariel.ui.sessionRowState
 import com.unsupportedpastels.hermesandroid.connection.HttpHermesConnectionClient
+import com.unsupportedpastels.hermesandroid.gateway.ChatMessage
+import com.unsupportedpastels.hermesandroid.gateway.ChatSessionSnapshot
+import com.unsupportedpastels.hermesandroid.ui.TranscriptTimeline
 import com.unsupportedpastels.hermesandroid.connection.ServerOrigin
 import com.unsupportedpastels.hermesandroid.connection.configureHermesHttpClient
 import io.ktor.client.HttpClient
@@ -45,6 +49,9 @@ fun main() = application {
     var loading by remember { mutableStateOf(true) }
     var reload by remember { mutableStateOf(0) }
     var selected by remember { mutableStateOf<SessionSummary?>(null) }
+    var transcript by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
+    var transcriptLoading by remember { mutableStateOf(false) }
+    var transcriptError by remember { mutableStateOf<String?>(null) }
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(reload, settings) {
@@ -74,6 +81,28 @@ fun main() = application {
       } finally {
         client.close()
         loading = false
+      }
+    }
+
+    LaunchedEffect(selected?.id, settings) {
+      val current = selected ?: return@LaunchedEffect
+      if (settings.missing() != null) return@LaunchedEffect
+      transcriptLoading = true
+      transcriptError = null
+      transcript = emptyList()
+      val client = HttpClient(CIO) { configureHermesHttpClient() }
+      try {
+        transcript = HttpHermesConnectionClient(client).loadTranscript(
+          serverOrigin = ServerOrigin.parse(settings.server!!),
+          accessToken = settings.token,
+          durableSessionId = current.id,
+          profile = settings.profile,
+        )
+      } catch (failure: Exception) {
+        transcriptError = failure.message ?: failure::class.simpleName ?: "Could not load the transcript"
+      } finally {
+        client.close()
+        transcriptLoading = false
       }
     }
 
@@ -125,12 +154,33 @@ fun main() = application {
                 listOfNotNull(current.model, current.messageCount?.let { "$it messages" })
                   .joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(bottom = 12.dp),
               )
-              current.preview?.let { preview ->
-                Text(
-                  preview,
-                  modifier = Modifier.padding(top = 12.dp),
+              when {
+                transcriptLoading -> Text(
+                  "Loading transcript…",
                   style = MaterialTheme.typography.bodyMedium,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                transcriptError != null -> Text(
+                  transcriptError!!,
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = MaterialTheme.colorScheme.error,
+                )
+                transcript.isEmpty() -> Text(
+                  "No messages yet",
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                else -> TranscriptTimeline(
+                  chat = ChatSessionSnapshot(messages = transcript),
+                  sessionKey = current.id.value,
+                  modifier = Modifier.weight(1f).fillMaxWidth(),
+                  // 데스크톱은 아직 관리 이미지 전송기를 붙이지 않았다: 렌더러 슬롯이 비어 있어
+                  // 이미지 블록 자체가 그려지지 않으므로 이 로더는 호출되지 않는다.
+                  onLoadManagedImage = {
+                    throw IllegalStateException("Managed images are not wired on desktop")
+                  },
                 )
               }
             }
