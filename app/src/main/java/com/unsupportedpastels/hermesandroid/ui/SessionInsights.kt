@@ -440,6 +440,3 @@ private fun formatContextSummary(used: Long?, max: Long?, percent: Double?): Str
     return if (percent == null) tokenSummary else "$tokenSummary (${formatPercent(percent)}%)"
 }
 
-internal fun formatPercent(value: Double): String =
-    if (value == value.toLong().toDouble()) value.toLong().toString()
-    else String.format(Locale.US, "%.1f", value)

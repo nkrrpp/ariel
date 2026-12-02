@@ -68,17 +68,6 @@ private const val MAX_REMOTE_IMAGE_RENDER_DIMENSION = 2_048
 private const val MAX_REMOTE_IMAGE_CACHE_ENTRIES = 4
 private const val REMOTE_IMAGE_TIMEOUT_MILLIS = 15_000L
 
-internal fun validateRemoteMediaUrl(value: String): Boolean {
-    val uri = runCatching { URI(value) }.getOrNull() ?: return false
-    if (!uri.scheme.equals("https", ignoreCase = true)) return false
-    if (uri.host.isNullOrBlank() || uri.rawUserInfo != null || uri.rawFragment != null) return false
-    if (uri.port != -1 && uri.port != 443) return false
-    val host = uri.host.lowercase()
-    if (host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return false
-    if (host.contains(':') || host.all { it.isDigit() || it == '.' }) return false
-    return true
-}
-
 /** True when [address] is reachable only from a public (non-private/non-loopback) network. */
 internal fun isPublicRemoteAddress(address: InetAddress): Boolean {
     if (address.isLoopbackAddress || address.isAnyLocalAddress) return false
@@ -111,12 +100,6 @@ internal fun hostResolvesToPublicNetwork(
 
 internal fun resolveHostToAddresses(host: String): List<InetAddress> =
     runCatching { InetAddress.getAllByName(host).toList() }.getOrElse { emptyList() }
-
-internal fun validateGatewayVideoPath(value: String): Boolean =
-    com.unsupportedpastels.ariel.core.artifacts.ManagedVideoPolicy.isManagedVideoPath(value)
-
-internal fun validateGatewayMediaPath(value: String): Boolean =
-    com.unsupportedpastels.ariel.core.artifacts.ManagedImagePolicy.isManagedImagePath(value)
 
 internal fun HttpClientConfig<*>.configureRemoteImageHttpClient() {
     followRedirects = false
