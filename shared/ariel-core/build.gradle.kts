@@ -1,6 +1,8 @@
 plugins {
   alias(libs.plugins.kotlin.multiplatform)
   alias(libs.plugins.android.kotlin.multiplatform.library)
+  // 세션 행 모델(DurableSessionId/ProjectId)이 여기 살고 @Serializable 이라 플러그인이 필요하다.
+  alias(libs.plugins.kotlin.serialization)
 }
 
 // Apple targets link only on macOS, and merely configuring them pulls the
