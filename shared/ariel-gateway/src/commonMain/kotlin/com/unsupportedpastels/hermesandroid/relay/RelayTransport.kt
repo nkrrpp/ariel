@@ -54,10 +54,10 @@ class RelayConnectionException(
 ) : Exception("Relay connection failed")
 
 class RelayConnectedChannel internal constructor(
-    internal val socket: RelayBinarySocket,
-    internal val channel: RelaySecureChannel,
+    val socket: RelayBinarySocket,
+    val channel: RelaySecureChannel,
     val channelBinding: ByteArray,
-    internal val diagnosticAttempt: RelayDiagnosticAttempt? = null,
+    val diagnosticAttempt: RelayDiagnosticAttempt? = null,
 )
 
 object RelayConnector {
@@ -152,7 +152,7 @@ object RelayConnector {
     }
 }
 
-internal suspend fun closeRelayResources(
+suspend fun closeRelayResources(
     socket: RelayBinarySocket?,
     channel: RelaySecureChannel?,
 ) = withContext(NonCancellable) {
