@@ -49,9 +49,11 @@ jobs:
 
       - name: Build the debug APK
         env:
-          VERSION_CODE: ${{ github.run_number }}
+          # The mirror repo's own run_number starts at 1, far below the versionCode already
+          # installed from the fork, so it is offset into a range the app reads as newer.
+          VERSION_CODE: ${{ github.run_number + 1000 }}
           # The displayed version follows the build number: 0.1.<run_number>.
-          VERSION_NAME: 0.1.${{ github.run_number }}
+          VERSION_NAME: 0.2.${{ github.run_number }}
         run: ./gradlew :app:assembleDebug -x test -x lint --console=plain
 
       - name: Run the unit tests
@@ -115,12 +117,12 @@ jobs:
           set -euo pipefail
           apk=$(ls dist/*.apk | head -1)
           mv "$apk" dist/mercury-fork.apk
-          version_name="0.1.${{ github.run_number }}"
+          version_name="0.2.${{ github.run_number }}"
           sha=$(sha256sum dist/mercury-fork.apk | cut -d' ' -f1)
           size=$(stat -c%s dist/mercury-fork.apk)
           cat > dist/update.json <<EOF
           {
-            "versionCode": ${{ github.run_number }},
+            "versionCode": ${{ github.run_number + 1000 }},
             "versionName": "${version_name}",
             "file": "mercury-fork.apk",
             "sha256": "${sha}",
