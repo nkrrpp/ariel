@@ -51,6 +51,8 @@ import com.unsupportedpastels.hermesandroid.gateway.LogsState
 import com.unsupportedpastels.hermesandroid.gateway.McpState
 import com.unsupportedpastels.hermesandroid.gateway.SkillsState
 import com.unsupportedpastels.hermesandroid.gateway.AccountUsage
+import com.unsupportedpastels.hermesandroid.gateway.BuildBoard
+import com.unsupportedpastels.hermesandroid.gateway.parseBuildBoard
 import com.unsupportedpastels.hermesandroid.gateway.ChatConnectionPhase
 import com.unsupportedpastels.hermesandroid.gateway.ActiveRuntimeSession
 import com.unsupportedpastels.hermesandroid.gateway.ChatMessage
@@ -184,6 +186,15 @@ private const val BACKGROUND_REGISTRY_POLL_MILLIS = 30_000L
  * window and costs one no-op round trip.
  */
 private const val SESSION_KEEP_ALIVE_MILLIS = 45_000L
+
+/**
+ * Where the host keeps its build board. The first readable path wins, so a self-hosted host with a
+ * different HERMES_HOME is still found without a setting the user has to fill in.
+ */
+private val BUILD_BOARD_PATHS = listOf(
+    "/workspace/hermes/state/builds.json",
+    "/opt/data/.hermes/state/builds.json",
+)
 
 /** How long a header plan glyph trusts one `session.account_usage` read. */
 private const val ACCOUNT_USAGE_REFRESH_MILLIS = 10 * 60_000L
@@ -6200,6 +6211,36 @@ class HermesConnectionViewModel(
      * the slow part of sending). A half-open socket also fails here first, which lets recovery
      * run before the user hits send.
      */
+
+    private val _buildBoard = MutableStateFlow(BuildBoard())
+    private val _buildBoardRequestInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * The host's CI watch board (`state/builds.json`), read through the host-file API so the phone
+     * never holds a GitHub token. Silent when the host publishes none: no board means no section.
+     */
+    val buildBoard: StateFlow<BuildBoard> = _buildBoard.asStateFlow()
+
+    fun refreshBuildBoard() {
+        if (!_buildBoardRequestInFlight.compareAndSet(false, true)) return
+        viewModelScope.launch {
+            try {
+                val origin = activeOrigin ?: return@launch
+                val originGeneration = generation
+                val token = accessTokenForRequest(origin, originGeneration) ?: return@launch
+                for (path in BUILD_BOARD_PATHS) {
+                    val text = runCatching {
+                        client.readManagedFile(origin, token, path).bytes.decodeToString()
+                    }.getOrNull() ?: continue
+                    _buildBoard.value = parseBuildBoard(text)
+                    return@launch
+                }
+            } finally {
+                _buildBoardRequestInFlight.set(false)
+            }
+        }
+    }
+
     private fun startSessionKeepAlive(session: HermesChatSession): Job = viewModelScope.launch {
         while (currentCoroutineContext().isActive) {
             delay(SESSION_KEEP_ALIVE_MILLIS)

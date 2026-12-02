@@ -60,6 +60,7 @@ import com.unsupportedpastels.hermesandroid.connection.ModelPickerState
 import com.unsupportedpastels.hermesandroid.connection.ServerSettingsState
 import com.unsupportedpastels.hermesandroid.connection.SlashCompletionState
 import com.unsupportedpastels.hermesandroid.gateway.AuthenticationState
+import com.unsupportedpastels.hermesandroid.gateway.BuildBoard
 import com.unsupportedpastels.hermesandroid.gateway.ChatSessionSnapshot
 import com.unsupportedpastels.hermesandroid.gateway.ConnectionState
 import com.unsupportedpastels.hermesandroid.gateway.CronJobAction
@@ -112,6 +113,8 @@ private val LOCAL_SESSION_COMMANDS = setOf("new", "reset", "clear")
 @Composable
 fun HermesApp(
     snapshot: HermesGatewaySnapshot,
+    buildBoard: BuildBoard = BuildBoard(),
+    onRefreshBuilds: () -> Unit = {},
     modifier: Modifier = Modifier,
     sharePayload: SharePayload? = null,
     onSharePayloadConsumed: () -> Unit = {},
@@ -847,6 +850,8 @@ fun HermesApp(
                     SessionDetailScreen(
                         session = session,
                         chat = chat,
+                        builds = buildBoard.runs,
+                        onRefreshBuilds = onRefreshBuilds,
                         connectionState = dotState,
                         onConnectionClick = { connectionSheetOpen = true },
                         readAloud = readAloud,

@@ -123,6 +123,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             HermesAndroidTheme {
                 val snapshot by connectionViewModel.snapshots.collectAsStateWithLifecycle()
+                val buildBoard by connectionViewModel.buildBoard.collectAsStateWithLifecycle()
                 NotificationPermissionEffect(snapshot) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         val preferences = getSharedPreferences("notification_permission", MODE_PRIVATE)
@@ -463,6 +464,8 @@ internal fun HermesAppHost(
 
     HermesApp(
         snapshot = snapshot,
+        buildBoard = buildBoard,
+        onRefreshBuilds = { connectionViewModel.refreshBuildBoard() },
         sharePayload = sharePayload,
         onSharePayloadConsumed = onSharePayloadConsumed,
         requestedSessionId = requestedSessionId,

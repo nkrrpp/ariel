@@ -1,5 +1,10 @@
 package com.unsupportedpastels.hermesandroid.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -38,6 +43,7 @@ import com.unsupportedpastels.hermesandroid.app.RunToolState
 import com.unsupportedpastels.hermesandroid.theme.LocalHermesSemanticColors
 import com.unsupportedpastels.hermesandroid.app.ProcessRow
 import com.unsupportedpastels.hermesandroid.gateway.BackgroundTaskRow
+import com.unsupportedpastels.hermesandroid.gateway.BuildRun
 
 @Composable
 private fun ProgressUpdateButton(onGetUpdate: () -> Unit, refreshing: Boolean) {
@@ -85,6 +91,7 @@ internal fun SessionActivitySheet(
     processRows: List<ProcessRow> = emptyList(),
     onDismissBackground: (List<BackgroundTaskRow>) -> Unit = {},
     tools: List<RunToolRow> = emptyList(),
+    builds: List<BuildRun> = emptyList(),
     status: String? = null,
     isSending: Boolean = false,
     currentMessages: List<com.unsupportedpastels.hermesandroid.gateway.ChatMessage> = emptyList(),
@@ -125,6 +132,10 @@ internal fun SessionActivitySheet(
                 }
                 ProgressRefreshStatus(refreshError)
                 if (partialHistory) Text("Recent history", style = MaterialTheme.typography.bodySmall)
+            }
+            if (builds.isNotEmpty()) {
+                item { ProgressSectionLabel("Builds") }
+                items(builds, key = { "${'$'}{it.repo}#${'$'}{it.runId}" }) { run -> BuildRow(run) }
             }
             if (summary.blocked.isNotEmpty()) {
                 item { ProgressSectionLabel("Needs you") }
@@ -316,5 +327,76 @@ private fun ActivitySheetToolRow(tool: RunToolRow, live: Boolean) {
             tint = LocalHermesSemanticColors.current.completed)
         Text(tool.name + detail?.let { " · $it" }.orEmpty(),
             style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * One watched CI run: repo, job, state, runner. Symbol-led like the rest of the sheet — the state
+ * is a dot, and the only words are the ones that cannot be a symbol (repo, job, runner).
+ */
+@Composable
+private fun BuildRow(run: BuildRun) {
+    val uriHandler = LocalUriHandler.current
+    val color = when {
+        run.isFailure -> MaterialTheme.colorScheme.error
+        run.isActive -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Surface(
+        onClick = { run.htmlUrl?.let { url -> runCatching { uriHandler.openUri(url) } } },
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics {
+                contentDescription = buildString {
+                    append(run.repo)
+                    run.workflow?.let { append(", ${'$'}it") }
+                    append(", ${'$'}{run.conclusion ?: run.status ?: "unknown"}")
+                }
+            },
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (run.isActive) {
+                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = color)
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .background(color, RoundedCornerShape(50)),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    run.label ?: run.workflow ?: run.repo,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val detail = listOfNotNull(
+                    run.repo.substringAfter('/'),
+                    run.runner,
+                    run.step.takeIf { run.isActive },
+                ).joinToString(" · ")
+                if (detail.isNotEmpty()) {
+                    Text(
+                        detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Text(
+                run.conclusion ?: run.status ?: "",
+                style = MaterialTheme.typography.labelSmall,
+                color = color,
+            )
+        }
     }
 }

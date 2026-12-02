@@ -130,6 +130,7 @@ import com.unsupportedpastels.hermesandroid.voice.rememberVoiceConversationHost
 import com.unsupportedpastels.hermesandroid.voice.DeviceSpeechRecognizerController
 import com.unsupportedpastels.hermesandroid.voice.DeviceSpeechInputButton
 import com.unsupportedpastels.hermesandroid.connection.SlashCompletionState
+import com.unsupportedpastels.hermesandroid.gateway.BuildRun
 import com.unsupportedpastels.hermesandroid.gateway.ChatMessageRole
 import com.unsupportedpastels.hermesandroid.gateway.CacheSource
 import com.unsupportedpastels.hermesandroid.gateway.ChatConnectionPhase
@@ -201,6 +202,8 @@ internal fun isTranscriptAtTrueEnd(
 internal fun SessionDetailScreen(
     session: SessionSummary,
     chat: ChatSessionSnapshot,
+    builds: List<BuildRun> = emptyList(),
+    onRefreshBuilds: () -> Unit = {},
     readAloud: MessageReadAloud? = null,
     voiceConversation: ComposerVoiceConversation? = null,
     onVoiceSubmit: (String, Boolean) -> Unit = { _, _ -> },
@@ -1401,11 +1404,21 @@ internal fun SessionDetailScreen(
                     windows = chat.accountUsage?.let(::usageWindows).orEmpty(),
                     onClick = { showUsageWindows = true },
                 )
+                if (builds.any { it.isActive }) {
+                    SessionBuildGlyph(
+                        activeCount = builds.count { it.isActive },
+                        onClick = { showActivity = true },
+                    )
+                }
             }
         }
     }
     if (showActivity) {
+        LaunchedEffect(showActivity, builds.size) {
+            if (showActivity) onRefreshBuilds()
+        }
         SessionActivitySheet(
+            builds = builds,
             summary = summary, connectionLost = connectionLost,
             lastObservedAt = chat.progress.lastObservedAtEpochMillis, now = activityNow,
             onDismiss = { showActivity = false }, onRetryConnection = onRetryConnection,

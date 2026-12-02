@@ -251,3 +251,35 @@ internal fun RunToolRowContent(tool: RunToolRow) {
         }
     }
 }
+
+/**
+ * Header symbol while CI is running: a spinner with the number of live builds. Nothing when none
+ * are, so the header does not grow a permanent icon for a feature used occasionally.
+ */
+@Composable
+internal fun SessionBuildGlyph(activeCount: Int, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .size(32.dp)
+            .semantics {
+                contentDescription = if (activeCount == 1) "1 build running" else "$activeCount builds running"
+            },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                color = MaterialTheme.colorScheme.primary,
+                strokeWidth = 2.dp,
+            )
+            if (activeCount > 1) {
+                Text(
+                    activeCount.coerceAtMost(9).toString(),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
