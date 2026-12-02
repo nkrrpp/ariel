@@ -31,6 +31,8 @@ internal data class PerSessionController(
     val runtimeSessionId: RuntimeSessionId,
     var operationGeneration: Long,
     var eventJob: Job? = null,
+    /** Low-rate `ping` frames that keep a scale-to-zero host from dozing under a live socket. */
+    var keepAliveJob: Job? = null,
     /** Registry liveness polling for unresolved delegated children of this runtime. */
     var registryJob: Job? = null,
     var recoveryState: ChatRecoveryState? = null,

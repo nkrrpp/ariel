@@ -144,6 +144,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -172,6 +173,17 @@ import kotlinx.serialization.json.put
 
 /** How often a chat re-asks the gateway registry about unresolved delegated children. */
 private const val BACKGROUND_REGISTRY_POLL_MILLIS = 30_000L
+
+/**
+ * How often an open chat socket sends the gateway's cheapest RPC (`ping`).
+ *
+ * Every frame the gateway *reads* refreshes its dashboard-client liveness marker, and that marker
+ * is what keeps a scale-to-zero instance awake. A protocol-level WebSocket ping never reaches the
+ * reader, so a connected app used to leave the box to doze 120s after the last message — and the
+ * next send then paid the 30-60s wake (plus a fresh WS ticket). 45s stays well inside the wake
+ * window and costs one no-op round trip.
+ */
+private const val SESSION_KEEP_ALIVE_MILLIS = 45_000L
 
 /**
  * `command.dispatch` error code for "this is not a command I dispatch": the host
@@ -6161,6 +6173,23 @@ class HermesConnectionViewModel(
         }
     }
 
+    /**
+     * Keeps a scale-to-zero host awake while this chat's socket is attached.
+     *
+     * The gateway folds "a dashboard client is attached" into its idle clock, but only frames it
+     * actually reads count — a protocol-level WS ping never reaches that reader. One `ping` RPC
+     * per minute refreshes the marker, so the box no longer dozes between messages (the wake was
+     * the slow part of sending). A half-open socket also fails here first, which lets recovery
+     * run before the user hits send.
+     */
+    private fun startSessionKeepAlive(session: HermesChatSession): Job = viewModelScope.launch {
+        while (currentCoroutineContext().isActive) {
+            delay(SESSION_KEEP_ALIVE_MILLIS)
+            val alive = runCatching { session.relayRequest("ping", JsonObject(emptyMap())) }.isSuccess
+            if (!alive) return@launch
+        }
+    }
+
     private fun collectEvents(
         session: HermesChatSession,
         durableSessionId: DurableSessionId,
@@ -6172,6 +6201,9 @@ class HermesConnectionViewModel(
     ) {
         val controller = sessionControllerRegistry.controller(durableSessionId) ?: return
         if (controller.session !== session || controller.eventJob?.isActive == true) return
+        if (controller.keepAliveJob?.isActive != true) {
+            controller.keepAliveJob = startSessionKeepAlive(session)
+        }
         session.relayLeaseSnapshot?.let { snapshot ->
             updateChat(durableSessionId) { current ->
                 current.copy(backgroundTasks = current.backgroundTasks.recoverRelayTasks(
