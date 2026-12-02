@@ -21,6 +21,14 @@ kotlin {
     withHostTestBuilder {}
   }
 
+  // 데스크톱(Windows/Linux/macOS) 셸이 같은 코어를 그대로 쓰기 위한 타깃.
+  // commonMain 에는 android/java import 가 0건이라 추가 비용은 의존성뿐이다.
+  jvm("desktop") {
+    compilerOptions {
+      jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+  }
+
   if (appleTargetsEnabled) {
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
       target.binaries.framework {
@@ -34,6 +42,10 @@ kotlin {
 
   sourceSets {
     androidMain.dependencies {
+      implementation(libs.cryptography.provider.jdk)
+      implementation(libs.bcprov)
+    }
+    desktopMain.dependencies {
       implementation(libs.cryptography.provider.jdk)
       implementation(libs.bcprov)
     }
