@@ -48,7 +48,7 @@ import kotlinx.coroutines.launch
  */
 fun main() = application {
   Window(onCloseRequest = ::exitApplication, title = "ariel") {
-    val settings = remember { DesktopSettings.fromEnvironment() }
+    var settings by remember { mutableStateOf(DesktopSettingsStore.load()) }
     var sessions by remember { mutableStateOf<List<SessionSummary>>(emptyList()) }
     var total by remember { mutableStateOf<Int?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -176,6 +176,17 @@ fun main() = application {
     MaterialTheme {
       Surface(modifier = Modifier.fillMaxSize()) {
         DesktopMarkdownMedia(loadManagedImage = loadManagedImage) {
+        val missing = settings.missing()
+        if (missing != null) {
+          DesktopSetupForm(
+            initial = settings,
+            onSave = { updated ->
+              DesktopSettingsStore.save(updated)
+              settings = updated
+              reload++
+            },
+          )
+        } else {
         Row(modifier = Modifier.fillMaxSize()) {
           Box(modifier = Modifier.weight(1f)) {
             SessionListScreen(
@@ -283,20 +294,21 @@ fun main() = application {
           }
         }
         }
+        }
       }
     }
   }
 }
 
 /** Where the desktop shell gets its connection settings until it grows a settings screen. */
-private data class DesktopSettings(
+internal data class DesktopSettings(
   val server: String?,
   val token: String?,
   val profile: String,
 ) {
   fun missing(): String? = when {
-    server.isNullOrBlank() -> "Set ARIEL_SERVER (e.g. https://host) and restart"
-    token.isNullOrBlank() -> "Set ARIEL_TOKEN (native bearer token) and restart"
+    server.isNullOrBlank() -> "서버 주소를 입력하세요"
+    token.isNullOrBlank() -> "접속 토큰을 입력하세요"
     else -> null
   }
 
