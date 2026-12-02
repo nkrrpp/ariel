@@ -12,7 +12,7 @@ data class TranscriptEnvelope(
     val progress: DurableProgress = DurableProgress(),
 )
 
-internal fun parseRelayTranscriptEnvelope(result: JsonObject) = TranscriptEnvelope(
+fun parseRelayTranscriptEnvelope(result: JsonObject) = TranscriptEnvelope(
     messages = parseRelayTranscriptRows(result),
     progress = DurableProgressParser.parse(
         (result["messages"] as? JsonArray).orEmpty().take(100).mapNotNull { it as? JsonObject },
