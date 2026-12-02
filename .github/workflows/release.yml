@@ -25,7 +25,7 @@ concurrency:
 jobs:
   release:
     name: Build signed artifacts and publish
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '["self-hosted","windows","pc-build"]') }}
     timeout-minutes: 30
     # Only ever release from main. The push trigger is already main-only, but
     # workflow_dispatch lets an operator pick any branch — without this guard a
