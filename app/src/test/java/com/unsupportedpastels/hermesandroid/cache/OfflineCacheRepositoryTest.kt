@@ -421,6 +421,57 @@ class OfflineCacheRepositoryTest {
             delegate.decrypt(ciphertext, associatedData)
     }
 
+    @Test
+    fun readSessionDecryptsOnlyItsOwnRow() = runTest {
+        val scope = CacheScope(ServerOrigin.parse("https://one.example"), "default")
+        repository.setTranscriptCachingEnabled(true)
+        repository.writeTranscript(
+            scope,
+            summary("keep"),
+            listOf(ChatMessage(ChatMessageRole.User, "hello")),
+            nowEpochSeconds = 10,
+        )
+        repository.writeTranscript(
+            scope,
+            summary("other"),
+            listOf(ChatMessage(ChatMessageRole.User, "bye")),
+            nowEpochSeconds = 10,
+        )
+
+        val only = repository.readSession(scope, DurableSessionId("keep"), nowEpochSeconds = 11)
+
+        assertEquals("hello", only?.messages?.single()?.text)
+    }
+
+    @Test
+    fun readSessionIsScopedToOriginAndProfile() = runTest {
+        val scope = CacheScope(ServerOrigin.parse("https://one.example"), "default")
+        val otherProfile = CacheScope(scope.origin, "work")
+        val otherOrigin = CacheScope(ServerOrigin.parse("https://two.example"), "default")
+        repository.setTranscriptCachingEnabled(true)
+        repository.writeTranscript(
+            scope,
+            summary("shared-id"),
+            listOf(ChatMessage(ChatMessageRole.User, "mine")),
+            nowEpochSeconds = 10,
+        )
+
+        val sessionId = DurableSessionId("shared-id")
+        assertTrue(repository.readSession(otherProfile, sessionId, 11) == null)
+        assertTrue(repository.readSession(otherOrigin, sessionId, 11) == null)
+    }
+
+    @Test
+    fun legacyLayoutRowsAreDroppedOnce() = runTest {
+        val scope = CacheScope(ServerOrigin.parse("https://one.example"), "default")
+        val legacyKey = "row-" + "a".repeat(64)
+        preferences.edit().putString(legacyKey, "not-decodable").commit()
+
+        assertTrue(repository.read(scope, 11).sessions.isEmpty())
+
+        assertFalse(preferences.contains(legacyKey))
+    }
+
     private class TestAead : Aead {
         override fun encrypt(plaintext: ByteArray, associatedData: ByteArray?): ByteArray {
             val aad = associatedData ?: ByteArray(0)

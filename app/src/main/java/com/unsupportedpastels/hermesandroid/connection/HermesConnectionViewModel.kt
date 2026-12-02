@@ -209,6 +209,9 @@ class HermesConnectionViewModel(
     // Fixed-size stripes bound lock retention; Relay admission is target-wide.
     private val controllerConnectionLocks = List(32) { kotlinx.coroutines.sync.Mutex() }
     private val relayConnectionLock = kotlinx.coroutines.sync.Mutex()
+    // One pooled relay reader per target+profile; see withRelayReader.
+    private var relayReader: HermesChatSession? = null
+    private var relayReaderKey: String? = null
 
     private fun controllerConnectionLock(id: DurableSessionId) =
         if (activeRelayTarget != null) relayConnectionLock
@@ -645,6 +648,7 @@ class HermesConnectionViewModel(
                     profiles = (profiles + boundedProfile).distinct(),
                     selectedProfile = boundedProfile,
                 )
+                persistCachedMetadata(relayOrigin, boundedProfile, durableSessions, currentGeneration)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -712,6 +716,16 @@ class HermesConnectionViewModel(
                     projectSessionStates = emptyMap(),
                     sessionMetadataSource = CacheSource.Live,
                 )
+                // Relay loads are the only list read for this transport; without
+                // this write the offline cache would never learn about relay work.
+                runCatching { ServerOrigin.parse(target.relayOrigin) }.getOrNull()?.let { relayOrigin ->
+                    persistCachedMetadata(
+                        relayOrigin,
+                        mutableSnapshots.value.selectedProfile,
+                        durableSessions,
+                        expectedGeneration,
+                    )
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -1811,6 +1825,9 @@ class HermesConnectionViewModel(
                         durableSessions = mergedHomeSessions,
                     )
                 }
+                // Refresh is the only place a live list arrives without a new
+                // connection; persisting here is what makes offline data current.
+                persistCachedMetadata(serverOrigin, profile, mergedHomeSessions, originGeneration)
                 startProjectTreeLoad(
                     serverOrigin = serverOrigin,
                     originGeneration = originGeneration,
@@ -3256,21 +3273,44 @@ class HermesConnectionViewModel(
         target: RelayPairedTarget,
         profile: String,
         read: suspend (HermesChatSession) -> T,
-    ): T = relayConnectionLock.withLock {
+    ): T {
         val expectedGeneration = generation
         if (activeRelayTarget?.id != target.id) throw CancellationException("Relay target changed")
-        val borrowed = liveControllers.values.firstOrNull()?.session
-        val session = borrowed ?: relaySessionFactory?.invoke(target, profile, null)
-            ?: throw HermesConnectionException("Mercury Relay chat is unavailable")
-        try {
-            currentCoroutineContext().ensureActive()
+        // A live chat controller already owns an admitted session: read through it
+        // and pay nothing.
+        liveControllers.values.firstOrNull()?.let { controller ->
+            return read(controller.session)
+        }
+        // Otherwise reuse one pooled reader. Creating a relay session per open
+        // meant a handshake per tap, serialized behind relayConnectionLock, which
+        // is why opening a second session felt stalled.
+        val key = "${target.id}\u0000$profile"
+        val session = relayConnectionLock.withLock {
             if (generation != expectedGeneration || activeRelayTarget?.id != target.id) {
                 throw CancellationException("Relay target changed")
             }
-            read(session)
-        } finally {
-            if (borrowed == null) closeChatSessionNonCancellably(session)
+            relayReader?.takeIf { relayReaderKey == key } ?: run {
+                val created = relaySessionFactory?.invoke(target, profile, null)
+                    ?: throw HermesConnectionException("Mercury Relay chat is unavailable")
+                val previous = relayReader
+                relayReader = created
+                relayReaderKey = key
+                if (previous != null) closeChatSessionNonCancellably(previous)
+                created
+            }
         }
+        if (generation != expectedGeneration || activeRelayTarget?.id != target.id) {
+            throw CancellationException("Relay target changed")
+        }
+        currentCoroutineContext().ensureActive()
+        return read(session)
+    }
+
+    /** Drops the pooled reader; the next open creates a fresh admitted session. */
+    private fun closeRelayReader() {
+        relayReader?.let(::closeChatSessionNonCancellably)
+        relayReader = null
+        relayReaderKey = null
     }
 
     private fun loadBackgroundViewedTranscript(durableSessionId: DurableSessionId): Job {
@@ -3426,10 +3466,11 @@ class HermesConnectionViewModel(
             val selectedProfile = mutableSnapshots.value.selectedProfile
             val profile = owningProfile(durableSessionId)
             if (!isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration)) return@launch
-            val cached = cacheRepository?.read(
+            val cached = cacheRepository?.readSession(
                 CacheScope(origin, profile),
+                durableSessionId,
                 nowEpochSeconds(),
-            )?.sessions?.firstOrNull { it.summary.id == durableSessionId }
+            )
             if (
                 activeOrigin != origin || generation != originGeneration ||
                 profileGeneration != expectedProfileGeneration ||
@@ -7173,6 +7214,7 @@ class HermesConnectionViewModel(
         queuedSubmissions.clear()
         clearAllSlashCompletions()
         automaticChatReconnects.clear()
+        closeRelayReader()
         val controllers = sessionControllerRegistry.detachAll()
         controllers.forEach { controller ->
             removeActiveRuntime(controller.runtimeSessionId)
@@ -7199,8 +7241,12 @@ class HermesConnectionViewModel(
         // ongoing notification survives the task being swiped away.
         notifications.activeCountChanged(0)
         val metadataSession = detachProjectMetadataSession()
+        val pooledReader = relayReader
+        relayReader = null
+        relayReaderKey = null
         viewModelScope.launch {
             closeChatSessionNonCancellably(metadataSession)
+            pooledReader?.let { closeChatSessionNonCancellably(it) }
             controllerSessions.forEach { closeChatSessionNonCancellably(it) }
         }
         closeResources()
