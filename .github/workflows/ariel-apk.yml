@@ -52,8 +52,13 @@ jobs:
       # 작은 값을 만들었고, 그 빌드는 폰에서 조용히 거부된다. 그래서 시각(분) 기반으로 고정한다.
       - name: Compute the fork version
         run: |
-          echo "VERSION_CODE=$(( $(date +%s) / 60 ))" >> "$GITHUB_ENV"
-          echo "VERSION_NAME=0.2.$(date -u +%y%m%d.%H%M)" >> "$GITHUB_ENV"
+          set -euo pipefail
+          code=$(( $(date +%s) / 60 ))
+          name="0.2.$(date -u +%y%m%d.%H%M)"
+          echo "VERSION_CODE=$code" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$name" >> "$GITHUB_ENV"
+          mkdir -p out
+          printf 'VERSION_CODE=%s\nVERSION_NAME=%s\n' "$code" "$name" > out/version.env
 
       - name: Build the debug APK
         run: ./gradlew :app:assembleDebug -x test -x lint --console=plain
@@ -73,6 +78,14 @@ jobs:
         with:
           name: ariel-apk
           path: out/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload the version stamp
+        uses: actions/upload-artifact@v4
+        with:
+          name: ariel-version
+          path: out/version.env
           if-no-files-found: error
           retention-days: 14
 
@@ -113,14 +126,26 @@ jobs:
           name: ariel-apk
           path: dist
 
+      - name: Download the version stamp
+        if: steps.guard.outputs.skip != 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: ariel-version
+          path: dist
+
       - name: Write the update manifest
         if: steps.guard.outputs.skip != 'true'
         run: |
           set -euo pipefail
           apk=$(ls dist/*.apk | head -1)
           mv "$apk" dist/ariel.apk
-          version_code=$(( GITHUB_RUN_NUMBER + 1000 ))
-          version_name="0.2.${GITHUB_RUN_NUMBER}"
+          # APK 안에 박힌 값과 매니페스트가 어긋나면 폰이 업데이트를 거부하므로
+          # 빌드 단계가 남긴 스탬프를 그대로 쓴다.
+          set -a
+          . dist/version.env
+          set +a
+          version_code="$VERSION_CODE"
+          version_name="$VERSION_NAME"
           sha=$(sha256sum dist/ariel.apk | cut -d' ' -f1)
           size=$(stat -c%s dist/ariel.apk)
           cat > dist/update.json <<EOF
