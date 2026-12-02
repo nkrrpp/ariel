@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,40 +20,87 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import com.unsupportedpastels.ariel.ui.SessionListScreen
 import com.unsupportedpastels.ariel.ui.SessionListState
-import com.unsupportedpastels.ariel.ui.model.DurableSessionId
 import com.unsupportedpastels.ariel.ui.model.SessionSummary
 import com.unsupportedpastels.ariel.ui.model.validProjectWorkspacePath
 import com.unsupportedpastels.ariel.ui.sessionRowState
+import com.unsupportedpastels.hermesandroid.connection.HttpHermesConnectionClient
+import com.unsupportedpastels.hermesandroid.connection.ServerOrigin
+import com.unsupportedpastels.hermesandroid.connection.configureHermesHttpClient
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
 
 /**
- * The desktop shell renders the shared session list over sample rows; the transport layer
- * (gateway snapshot, polling) is still Android-only and is the next slice. Layout, row
- * drawing and paging behaviour are the phone's own composables.
+ * ariel for desktop. Only the window, the HTTP engine and the token source live here; the
+ * session list, its rows and the transport stack come from the shared modules the phone uses.
+ *
+ * Settings come from the environment so the shell needs no settings screen yet:
+ *   ARIEL_SERVER=https://your-host   ARIEL_TOKEN=<native bearer token>   ARIEL_PROFILE=default
  */
 fun main() = application {
   Window(onCloseRequest = ::exitApplication, title = "ariel") {
+    val settings = remember { DesktopSettings.fromEnvironment() }
+    var sessions by remember { mutableStateOf<List<SessionSummary>>(emptyList()) }
+    var total by remember { mutableStateOf<Int?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var reload by remember { mutableStateOf(0) }
     var selected by remember { mutableStateOf<SessionSummary?>(null) }
-    val now = remember { 1_760_000_000_000L }
-    val sessions = remember { sampleSessions() }
-    val rows = remember(selected) {
-      sessions.map { session ->
-        sessionRowState(
-          session = session,
-          ownerLabel = session.projectId?.value ?: "No project",
-          isWorking = session.id.value == "s-2",
-          isUnreadComplete = false,
-          nowMillis = now,
-          isCurrentController = session.id == selected?.id,
+    var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(reload, settings) {
+      loading = true
+      error = null
+      val missing = settings.missing()
+      if (missing != null) {
+        loading = false
+        error = missing
+        return@LaunchedEffect
+      }
+      val client = HttpClient(CIO) { configureHermesHttpClient() }
+      try {
+        val connection = HttpHermesConnectionClient(client)
+        val origin = ServerOrigin.parse(settings.server!!)
+        val page = connection.loadSessionsPageForProfile(
+          serverOrigin = origin,
+          accessToken = settings.token,
+          profile = settings.profile,
+          limit = 200,
         )
+        sessions = page.sessions
+        total = page.total
+        nowMillis = System.currentTimeMillis()
+      } catch (failure: Exception) {
+        error = failure.message ?: failure::class.simpleName ?: "Connection failed"
+      } finally {
+        client.close()
+        loading = false
       }
     }
+
+    val rows = sessions.map { session ->
+      sessionRowState(
+        session = session,
+        ownerLabel = session.projectId?.value ?: settings.profile,
+        isWorking = false,
+        isUnreadComplete = false,
+        nowMillis = nowMillis,
+        isCurrentController = session.id == selected?.id,
+      )
+    }
+
     MaterialTheme {
       Surface(modifier = Modifier.fillMaxSize()) {
         Row(modifier = Modifier.fillMaxSize()) {
           Box(modifier = Modifier.weight(1f)) {
             SessionListScreen(
-              state = SessionListState(rows = rows, totalCount = rows.size),
+              state = SessionListState(
+                rows = rows,
+                totalCount = total,
+                isLoading = loading,
+                error = error,
+              ),
               onRowClick = { id -> selected = sessions.firstOrNull { it.id.value == id } },
+              onRetry = { reload++ },
             )
           }
           VerticalDivider()
@@ -61,7 +109,8 @@ fun main() = application {
             if (current == null) {
               Text("Select a session", style = MaterialTheme.typography.titleMedium)
               Text(
-                "The transcript screen lands with the transport slice.",
+                settings.describe(),
+                modifier = Modifier.padding(top = 8.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
@@ -73,14 +122,17 @@ fun main() = application {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
               Text(
-                "${current.messageCount} messages · ${current.model}",
+                listOfNotNull(current.model, current.messageCount?.let { "$it messages" })
+                  .joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
               )
-              Text(
-                current.preview.orEmpty(),
-                modifier = Modifier.padding(top = 12.dp),
-                style = MaterialTheme.typography.bodyMedium,
-              )
+              current.preview?.let { preview ->
+                Text(
+                  preview,
+                  modifier = Modifier.padding(top = 12.dp),
+                  style = MaterialTheme.typography.bodyMedium,
+                )
+              }
             }
           }
         }
@@ -89,34 +141,29 @@ fun main() = application {
   }
 }
 
-private fun sampleSessions(): List<SessionSummary> = listOf(
-  SessionSummary(
-    id = DurableSessionId("s-1"),
-    title = "데스크톱 셸 정리",
-    projectId = null,
-    workspacePath = "/workspace/ariel",
-    preview = "공유 모듈에서 행을 그린다",
-    lastActiveEpochSeconds = 1_759_999_400.0,
-    messageCount = 24,
-    model = "deepseek-v4.1",
-    profile = "default",
-  ),
-  SessionSummary(
-    id = DurableSessionId("s-2"),
-    title = "세션 목록 이관",
-    projectId = null,
-    workspacePath = "/workspace/ariel",
-    preview = "RecentSessionsScreen 이 공유 화면을 호출한다",
-    lastActiveEpochSeconds = 1_759_998_800.0,
-    messageCount = 7,
-    model = "deepseek-v4.1",
-  ),
-  SessionSummary(
-    id = DurableSessionId("s-3"),
-    title = "초안: 알림 정리",
-    projectId = null,
-    workspacePath = null,
-    isLocalDraft = true,
-    lastActiveEpochSeconds = 1_759_900_000.0,
-  ),
-)
+/** Where the desktop shell gets its connection settings until it grows a settings screen. */
+private data class DesktopSettings(
+  val server: String?,
+  val token: String?,
+  val profile: String,
+) {
+  fun missing(): String? = when {
+    server.isNullOrBlank() -> "Set ARIEL_SERVER (e.g. https://host) and restart"
+    token.isNullOrBlank() -> "Set ARIEL_TOKEN (native bearer token) and restart"
+    else -> null
+  }
+
+  fun describe(): String {
+    val host = server?.takeIf(String::isNotBlank) ?: "(no server)"
+    val tokenState = if (token.isNullOrBlank()) "no token" else "token set"
+    return "server: $host · profile: $profile · $tokenState"
+  }
+
+  companion object {
+    fun fromEnvironment(): DesktopSettings = DesktopSettings(
+      server = System.getenv("ARIEL_SERVER"),
+      token = System.getenv("ARIEL_TOKEN"),
+      profile = System.getenv("ARIEL_PROFILE")?.takeIf(String::isNotBlank) ?: "default",
+    )
+  }
+}

@@ -15,6 +15,12 @@ kotlin {
 dependencies {
   implementation(project(":shared:ariel-core"))
   implementation(project(":shared:ariel-ui"))
+  implementation(project(":shared:ariel-gateway"))
+  implementation(libs.ktor.client.core)
+  implementation(libs.ktor.client.cio)
+  implementation(libs.ktor.client.websockets)
+  implementation(libs.kotlinx.coroutines.core)
+  implementation(libs.kotlinx.serialization.json)
   implementation(compose.desktop.currentOs)
   implementation(libs.compose.material3.jb)
 }
