@@ -9,7 +9,6 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.os.IBinder
-import android.os.Binder
 import androidx.core.app.NotificationCompat
 import com.unsupportedpastels.hermesandroid.MainActivity
 import com.unsupportedpastels.hermesandroid.R
@@ -103,6 +102,9 @@ internal class AndroidTurnNotificationController(
  * work identically from foreground and background.
  */
 internal object SessionNotificationPoster {
+    /** Channels exist once per process; avoids a binder call on every post. */
+    private var channelsEnsured = false
+
     fun postInput(
         context: Context,
         heading: String,
@@ -110,29 +112,16 @@ internal object SessionNotificationPoster {
         title: String,
         preview: String,
     ) {
-        val manager = notificationManager(context)
-        if (!shouldPostSessionNotification(sessionId, SessionNotificationVisibilityRegistry.states.value) ||
-            SessionNotificationMute.isMuted(context, sessionId)
-        ) {
-            manager.cancel(notificationId(sessionId.value, INPUT_KIND))
-            return
-        }
-        val text = NotificationTextPolicy.inputPreview(preview)
-        manager.notify(notificationId(sessionId.value, INPUT_KIND), NotificationCompat.Builder(context, CHANNEL_ATTENTION)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle(heading)
-            .setSubText(title)
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setContentIntent(openAppIntent(context, sessionId.value))
-            .addAction(replyAction(context, sessionId, INPUT_KIND))
-            .addAction(muteAction(context, sessionId))
-            .addAction(0, "Open session", openAppIntent(context, sessionId.value))
-            .setAutoCancel(true)
-            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .build())
+        postSessionNotification(
+            context = context,
+            sessionId = sessionId,
+            kind = INPUT_KIND,
+            channel = CHANNEL_ATTENTION,
+            heading = heading,
+            title = title,
+            body = NotificationTextPolicy.inputPreview(preview),
+            highPriority = true,
+        )
     }
 
     fun postCompletion(
@@ -142,32 +131,61 @@ internal object SessionNotificationPoster {
         text: String,
         status: String?,
     ) {
-        val manager = notificationManager(context)
-        val preview = finalResponsePreview(text)
         val heading = NotificationTextPolicy.completionHeading(
             NotificationTextPolicy.completionStatusFromWire(status),
         )
-        manager.cancel(notificationId(sessionId.value, INPUT_KIND))
-        if (!shouldPostSessionNotification(sessionId, SessionNotificationVisibilityRegistry.states.value) ||
-            SessionNotificationMute.isMuted(context, sessionId)
-        ) {
-            manager.cancel(notificationId(sessionId.value, COMPLETE_KIND))
+        // A completion supersedes the attention ping for the same session.
+        notificationManager(context).cancel(notificationId(sessionId.value, INPUT_KIND))
+        postSessionNotification(
+            context = context,
+            sessionId = sessionId,
+            kind = COMPLETE_KIND,
+            channel = CHANNEL_COMPLETE,
+            heading = heading,
+            title = title,
+            body = finalResponsePreview(text),
+            highPriority = false,
+        )
+    }
+
+    /**
+     * One builder for both kinds: reply, mute, and open are always the same
+     * three actions, and the visibility/mute gate is decided in one place.
+     */
+    private fun postSessionNotification(
+        context: Context,
+        sessionId: DurableSessionId,
+        kind: Int,
+        channel: String,
+        heading: String,
+        title: String,
+        body: String,
+        highPriority: Boolean,
+    ) {
+        val manager = notificationManager(context)
+        val allowed = shouldPostSessionNotification(
+            sessionId,
+            SessionNotificationVisibilityRegistry.states.value,
+        ) && !SessionNotificationMute.isMuted(context, sessionId)
+        if (!allowed) {
+            manager.cancel(notificationId(sessionId.value, kind))
             return
         }
-        manager.notify(notificationId(sessionId.value, COMPLETE_KIND), NotificationCompat.Builder(context, CHANNEL_COMPLETE)
+        val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(heading)
             .setSubText(title)
-            .setContentText(preview)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(preview))
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(openAppIntent(context, sessionId.value))
-            .addAction(replyAction(context, sessionId, COMPLETE_KIND))
+            .addAction(replyAction(context, sessionId, kind))
             .addAction(muteAction(context, sessionId))
             .addAction(0, "Open session", openAppIntent(context, sessionId.value))
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .build())
+        if (highPriority) builder.setPriority(NotificationCompat.PRIORITY_HIGH)
+        manager.notify(notificationId(sessionId.value, kind), builder.build())
     }
 
     fun cancelSession(context: Context, sessionId: DurableSessionId) {
@@ -199,7 +217,15 @@ internal object SessionNotificationPoster {
         return manager
     }
 
+    /** Channel creation only; used by the service before it posts anything. */
+    internal fun ensureChannels(context: Context) {
+        ensureChannels(context.getSystemService(NotificationManager::class.java))
+    }
+
     private fun ensureChannels(manager: NotificationManager) {
+        // Channel creation is a binder call; every post would otherwise repeat it.
+        if (channelsEnsured) return
+        channelsEnsured = true
         manager.createNotificationChannels(listOf(
             NotificationChannel(CHANNEL_ACTIVE, "Active Hermes tasks", NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(CHANNEL_ATTENTION, "Hermes needs attention", NotificationManager.IMPORTANCE_HIGH),
@@ -280,10 +306,11 @@ class HermesTurnNotificationService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var renderJob: Job? = null
     private var inForeground = false
+    private var lastRendered: ConnectionAnchorState? = null
 
     override fun onCreate() {
         super.onCreate()
-        SessionNotificationPoster.notificationManager(this)
+        SessionNotificationPoster.ensureChannels(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -313,7 +340,7 @@ class HermesTurnNotificationService : Service() {
         return START_STICKY
     }
 
-    override fun onBind(intent: Intent?): IBinder = Binder()
+    override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
         renderJob?.cancel()
@@ -333,6 +360,10 @@ class HermesTurnNotificationService : Service() {
             stopAnchor()
             return
         }
+        // Registry emissions are cheap and frequent; only a visible text change
+        // needs a new foreground notification.
+        if (state == lastRendered && inForeground) return
+        lastRendered = state
         startForeground(
             ONGOING_NOTIFICATION_ID,
             SessionNotificationPoster.anchorNotification(this, state),
@@ -343,6 +374,7 @@ class HermesTurnNotificationService : Service() {
     private fun stopAnchor() {
         renderJob?.cancel()
         renderJob = null
+        lastRendered = null
         if (inForeground) {
             stopForeground(STOP_FOREGROUND_REMOVE)
             inForeground = false

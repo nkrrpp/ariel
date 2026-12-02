@@ -94,6 +94,12 @@ internal fun RichTextBlock(
                 webView.loadDataWithBaseURL(ASSET_BASE_URL, html, "text/html", "utf-8", null)
             }
         },
+        onRelease = { webView ->
+            // Long transcripts recycle items constantly; a WebView left alive
+            // keeps a renderer process per diagram.
+            webView.removeJavascriptInterface(HEIGHT_BRIDGE)
+            webView.destroy()
+        },
     )
 }
 

@@ -18,6 +18,30 @@ internal object SessionNotificationMute {
     private const val PREFERENCES_NAME = "notification_mute"
     private const val DEFAULT_DURATION_MS = 8 * 60 * 60 * 1_000L
 
+    /**
+     * Notifications post on the main thread, so a mute check must not touch
+     * disk each time. The map is the authority; SharedPreferences mirrors it.
+     */
+    @Volatile
+    private var cache: MutableMap<String, Long>? = null
+
+    private fun entries(context: Context): MutableMap<String, Long> =
+        cache ?: synchronized(this) {
+            cache ?: load(context).also { cache = it }
+        }
+
+    private fun load(context: Context): MutableMap<String, Long> =
+        preferences(context).all.entries
+            .mapNotNull { (key, value) -> (value as? Long)?.let { key to it } }
+            .toMutableMap()
+
+    private fun persist(context: Context) {
+        val snapshot = entries(context).toMap()
+        val editor = preferences(context).edit().clear()
+        snapshot.forEach { (key, until) -> editor.putLong(key, until) }
+        editor.apply()
+    }
+
     private fun preferences(context: Context) =
         context.applicationContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
@@ -26,10 +50,10 @@ internal object SessionNotificationMute {
         sessionId: DurableSessionId,
         now: Long = System.currentTimeMillis(),
     ): Boolean {
-        val until = preferences(context).getLong(sessionId.value, 0L)
-        if (until == 0L) return false
+        val until = entries(context)[sessionId.value] ?: return false
         if (until <= now) {
-            preferences(context).edit().remove(sessionId.value).apply()
+            entries(context).remove(sessionId.value)
+            persist(context)
             return false
         }
         return true
@@ -41,29 +65,28 @@ internal object SessionNotificationMute {
         now: Long = System.currentTimeMillis(),
         durationMs: Long = DEFAULT_DURATION_MS,
     ) {
-        preferences(context).edit().putLong(sessionId.value, now + durationMs).apply()
+        entries(context)[sessionId.value] = now + durationMs
+        persist(context)
     }
 
     fun unmute(context: Context, sessionId: DurableSessionId) {
-        preferences(context).edit().remove(sessionId.value).apply()
+        if (entries(context).remove(sessionId.value) != null) persist(context)
     }
 
     fun unmuteAll(context: Context) {
+        entries(context).clear()
         preferences(context).edit().clear().apply()
     }
 
     /** Count of mutes still in force, pruning expired entries. */
     fun mutedCount(context: Context, now: Long = System.currentTimeMillis()): Int {
-        val preferences = preferences(context)
-        val expired = preferences.all.entries
-            .filter { (_, value) -> value !is Long || value <= now }
-            .map { (key, _) -> key }
+        val entries = entries(context)
+        val expired = entries.filterValues { it <= now }.keys
         if (expired.isNotEmpty()) {
-            val editor = preferences.edit()
-            expired.forEach(editor::remove)
-            editor.apply()
+            expired.forEach(entries::remove)
+            persist(context)
         }
-        return preferences.all.size
+        return entries.size
     }
 }
 
