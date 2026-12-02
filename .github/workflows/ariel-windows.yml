@@ -51,3 +51,18 @@ jobs:
           path: out/*.tar.gz
           if-no-files-found: error
           retention-days: 14
+
+      # MSI 는 jpackage + WiX 가 필요하다. WiX 가 없는 러너에서도 app image 는 남기도록
+      # 실패를 치명적으로 다루지 않고, 만들어졌을 때만 아티팩트로 올린다.
+      - name: Package the MSI
+        continue-on-error: true
+        run: ./gradlew :desktopApp:packageMsi --console=plain
+
+      - name: Upload the installer
+        if: hashFiles('desktopApp/build/compose/binaries/main/msi/*.msi') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ariel-desktop-msi
+          path: desktopApp/build/compose/binaries/main/msi/*.msi
+          if-no-files-found: warn
+          retention-days: 14
