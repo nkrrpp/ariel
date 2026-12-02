@@ -574,7 +574,14 @@ internal fun MarkdownMessage(
                 blocks.forEach { block ->
                     when (block) {
                         is MarkdownTextBlock -> MarkdownText(block)
-                        is MarkdownCodeBlock -> MarkdownCode(block)
+                        is MarkdownCodeBlock -> {
+                            val mode = richTextMode(block.language)
+                            if (mode != null) {
+                                RichTextBlock(source = block.code, mode = mode)
+                            } else {
+                                MarkdownCode(block)
+                            }
+                        }
                         is MarkdownImageBlock -> RemoteMediaImage(
                             source = block.url,
                             loadManagedImage = loadManagedImage,

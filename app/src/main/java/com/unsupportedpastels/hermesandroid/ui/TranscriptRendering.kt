@@ -49,6 +49,14 @@ import com.unsupportedpastels.hermesandroid.gateway.ChatMessage
 import com.unsupportedpastels.hermesandroid.gateway.ChatSessionSnapshot
 import com.unsupportedpastels.hermesandroid.files.ManagedVideoMedia
 import com.unsupportedpastels.hermesandroid.theme.LocalHermesSemanticColors
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import com.unsupportedpastels.mercury.core.transcript.DiffLine
+import com.unsupportedpastels.mercury.core.transcript.DiffLineKind
+import com.unsupportedpastels.mercury.core.transcript.ToolResultDiffPolicy
 import com.unsupportedpastels.mercury.core.transcript.TranscriptPresentationPolicy
 
 /** Native identities and payloads retained around the shared turn policy. */
@@ -443,12 +451,17 @@ internal fun ToolMessageBlock(
                 )
             }
             if (expanded) {
-                MarkdownMessage(
-                    text,
-                    loadManagedImage = loadManagedImage,
-                    loadManagedVideo = loadManagedVideo,
-                    peekManagedVideo = peekManagedVideo,
-                )
+                val diff = remember(text) { ToolResultDiffPolicy.parse(text) }
+                if (diff != null) {
+                    ToolResultDiff(diff)
+                } else {
+                    MarkdownMessage(
+                        text,
+                        loadManagedImage = loadManagedImage,
+                        loadManagedVideo = loadManagedVideo,
+                        peekManagedVideo = peekManagedVideo,
+                    )
+                }
             }
         }
     }
@@ -626,6 +639,47 @@ internal fun WorkBurstGroup(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Unified diff from a tool result, painted line by line instead of as
+ * markdown: additions and removals get tinted rows so a file edit reads as a
+ * change rather than as a wall of monospace.
+ */
+@Composable
+private fun ToolResultDiff(lines: List<DiffLine>) {
+    val semanticColors = LocalHermesSemanticColors.current
+    val additionBackground = semanticColors.completed.copy(alpha = 0.14f)
+    val removalBackground = MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+    ) {
+        lines.forEach { line ->
+            Text(
+                text = line.text.ifEmpty { " " },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        when (line.kind) {
+                            DiffLineKind.ADDITION -> additionBackground
+                            DiffLineKind.REMOVAL -> removalBackground
+                            else -> Color.Transparent
+                        },
+                    )
+                    .padding(horizontal = 6.dp, vertical = 1.dp),
+                fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodySmall,
+                color = when (line.kind) {
+                    DiffLineKind.FILE_HEADER, DiffLineKind.HUNK_HEADER ->
+                        MaterialTheme.colorScheme.primary
+                    DiffLineKind.META -> MaterialTheme.colorScheme.onSurfaceVariant
+                    else -> MaterialTheme.colorScheme.onSurface
+                },
+            )
         }
     }
 }
