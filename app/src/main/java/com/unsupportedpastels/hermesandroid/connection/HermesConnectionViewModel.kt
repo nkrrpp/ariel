@@ -4527,12 +4527,12 @@ class HermesConnectionViewModel(
                     durableSessionId in mutableSnapshots.value.chatSessions
                 ) {
                     updateChat(durableSessionId) { it.copy(connectionPhase = ChatConnectionPhase.Idle) }
-                    if (!accepted && !promptSubmitted) {
-                        // Nothing reached the host, so the bubble must come back down: the draft
-                        // stays editable and the transcript claims no delivery.
-                        dropOptimisticBubble()
-                    }
                     if (!accepted) {
+                        // A failed send must not leave the composer spinning or an empty streaming
+                        // placeholder behind. A prompt that never left leaves no bubble either;
+                        // an ambiguous one keeps its text (it may have landed) but stops streaming.
+                        if (!promptSubmitted) dropOptimisticBubble()
+                        clearSendingState(durableSessionId)
                         // No turn was created, so the speculative reset has to give the
                         // recovered progress back unless newer evidence arrived since.
                         restoreUnstartedTurnProgress()
