@@ -42,7 +42,8 @@ kotlin {
     // 데스크톱에서도 같은 화면이 실제로 그려지는지 확인한다 (폰 로보렉트릭 테스트의 대응물).
     val desktopTest by getting {
       dependencies {
-        implementation(compose.uiTest)
+        // compose.uiTest 접근자는 experimental 이라 좌표로 직접 지정한다.
+        implementation("org.jetbrains.compose.ui:ui-test:${libs.versions.composeMultiplatform.get()}")
         implementation(compose.desktop.currentOs)
       }
     }
