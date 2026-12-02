@@ -126,6 +126,7 @@ dependencies {
   implementation(project(":shared:ariel-core"))
   // Shared Compose screens — the very same composables the desktop shell renders.
   implementation(project(":shared:ariel-ui"))
+  implementation(project(":shared:ariel-gateway"))
 
   val composeBom = platform(libs.androidx.compose.bom)
   implementation(composeBom)

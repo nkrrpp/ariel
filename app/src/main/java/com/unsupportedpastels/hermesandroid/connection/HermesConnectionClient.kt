@@ -100,13 +100,6 @@ private data class HermesStatusResponse(
 )
 
 @Serializable
-data class HermesAuthProvider(
-    val name: String,
-    @SerialName("display_name") val displayName: String = name,
-    @SerialName("supports_password") val supportsPassword: Boolean = false,
-)
-
-@Serializable
 private data class HermesAuthProvidersResponse(
     val providers: List<HermesAuthProvider>,
 )
@@ -156,13 +149,6 @@ private data class HermesSessionSearchRow(
     val id: String? = null,
     val title: String? = null,
     val snippet: String? = null,
-    val role: String? = null,
-)
-
-data class SessionSearchResult(
-    val sessionId: DurableSessionId,
-    val title: String,
-    val snippet: String,
     val role: String? = null,
 )
 
@@ -252,12 +238,6 @@ data class BulkDeleteResult(
     val deleted: Int,
 )
 
-enum class SessionBulkDeleteCapability {
-    Unknown,
-    Supported,
-    Unsupported,
-}
-
 data class HermesConnectionInfo(
     val version: String?,
     val authRequired: Boolean,
@@ -270,11 +250,6 @@ data class AuthenticatedHermesConnection(
     val userId: String,
     val sessions: List<SessionSummary>,
 )
-
-open class HermesConnectionException(
-    message: String,
-    cause: Throwable? = null,
-) : Exception(message, cause)
 
 class HermesSessionBulkDeleteUnsupportedException(
     val statusCode: Int,
@@ -333,13 +308,8 @@ class HermesCronJobClaimedException(
     val jobId: String,
 ) : HermesConnectionException("Cron job is already running or was claimed by another scheduler")
 
-private class HermesResponseBodyTooLargeException :
-    HermesConnectionException("Hermes response body was too large")
-
-private const val MAX_RESPONSE_BODY_BYTES = 64 * 1024
 private const val MAX_TRANSCRIPT_BODY_BYTES = 1024 * 1024
 // Base64 TTS audio for a finalized message can exceed the 1 MiB transcript cap.
-private const val MAX_SPEECH_RESPONSE_BODY_BYTES = 8 * 1024 * 1024
 private const val MAX_CRON_RESPONSE_BODY_BYTES = 128 * 1024
 private const val MAX_ELEVENLABS_VOICES = 200
 private const val MAX_MODEL_OPTIONS_RESPONSE_BODY_BYTES = 1024 * 1024
@@ -366,36 +336,6 @@ internal fun HttpClientConfig<*>.configureHermesHttpClient() {
 
 internal fun HttpRequestBuilder.hermesAuth(accessToken: String?) {
     accessToken?.takeIf(String::isNotBlank)?.let(::bearerAuth)
-}
-
-internal suspend fun HttpResponse.readBodyTextBounded(
-    maxBytes: Int = MAX_RESPONSE_BODY_BYTES,
-): String {
-    require(maxBytes in 1..MAX_SPEECH_RESPONSE_BODY_BYTES)
-    val channel = bodyAsChannel()
-    return try {
-        val source = channel.readRemaining(maxBytes + 1L)
-        try {
-            val bytes = ByteArray(maxBytes + 1)
-            var count = 0
-            while (!source.exhausted()) {
-                val read = source.readAtMostTo(bytes, count, bytes.size)
-                if (read <= 0) break
-                count += read
-                if (count > maxBytes) {
-                    throw HermesResponseBodyTooLargeException()
-                }
-            }
-            if (count > maxBytes) {
-                throw HermesResponseBodyTooLargeException()
-            }
-            String(bytes, 0, count, Charsets.UTF_8)
-        } finally {
-            source.close()
-        }
-    } finally {
-        channel.cancel(null)
-    }
 }
 
 interface HermesConnectionClient {
