@@ -1,4 +1,4 @@
-name: Ariel Desktop
+name: Ariel Windows
 
 # 같은 소스에서 Windows/Linux/macOS 앱 이미지를 만든다. 화면 코드는 :shared:ariel-ui
 # 한 벌뿐이라 APK 와 데스크톱 앱이 동일한 컴포저블을 그린다.
