@@ -1,0 +1,53 @@
+name: Desktop
+
+# 같은 소스에서 Windows/Linux/macOS 앱 이미지를 만든다. 화면 코드는 :shared:ariel-ui
+# 한 벌뿐이라 APK 와 데스크톱 앱이 동일한 컴포저블을 그린다.
+on:
+  workflow_dispatch:
+  push:
+    branches: [fork-*]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    name: Build the desktop app image
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '["self-hosted","windows","pc-build"]') }}
+    timeout-minutes: 40
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK 17 and Gradle
+        uses: ./.github/actions/setup-android
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      # createDistributable 은 jpackage app-image 만 만든다 (MSI 는 WiX 필요 — 나중 단계).
+      - name: Build the app image
+        run: ./gradlew :shared:ariel-ui:desktopTest :desktopApp:createDistributable --console=plain
+
+      - name: Pack the app image
+        run: |
+          mkdir -p out
+          tar -czf "out/ariel-desktop-${GITHUB_SHA::7}.tar.gz" -C desktopApp/build/compose/binaries/main/app .
+          ls -lh out
+
+      - name: Upload the app image
+        uses: actions/upload-artifact@v4
+        with:
+          name: ariel-desktop
+          path: out/*.tar.gz
+          if-no-files-found: error
+          retention-days: 14
