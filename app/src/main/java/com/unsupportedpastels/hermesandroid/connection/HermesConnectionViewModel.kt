@@ -4240,7 +4240,45 @@ class HermesConnectionViewModel(
             var promptStaged = false
             var stagingFailed = false
             var accepted = false
+            // The bubble is painted before the first host round trip. Minting a WS ticket,
+            // resuming the runtime and (on a machine that dozed) waiting for the wake can take
+            // tens of seconds; the composer used to look dead until the ack arrived even though
+            // the text was already accepted locally. Attachment staging then happens under it.
+            val optimisticMessages = listOf(
+                ChatMessage(ChatMessageRole.User, text),
+                ChatMessage(ChatMessageRole.Assistant, "", isStreaming = true),
+            )
+            fun dropOptimisticBubble() {
+                updateChat(durableSessionId) { current ->
+                    val messages = current.messages
+                    if (messages.size >= optimisticMessages.size &&
+                        messages.takeLast(optimisticMessages.size) == optimisticMessages
+                    ) {
+                        current.copy(messages = messages.dropLast(optimisticMessages.size))
+                    } else {
+                        current
+                    }
+                }
+            }
+            var promptSubmitted = false
             try {
+                updateChat(durableSessionId) { current ->
+                    current.copy(
+                        messages = current.messages + optimisticMessages,
+                        isLoading = false,
+                        isSending = true,
+                        error = null,
+                        notice = null,
+                        billingNotice = null,
+                    )
+                }
+                promptStaged = true
+                yield()
+                currentCoroutineContext().ensureActive()
+                if (!isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration)) {
+                    dropOptimisticBubble()
+                    return@launch
+                }
                 val accessToken = if (activeRelayTarget != null) {
                     ""
                 } else {
@@ -4276,36 +4314,7 @@ class HermesConnectionViewModel(
                 currentCoroutineContext().ensureActive()
                 if (!isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration)) return@launch
                 updateChat(durableSessionId) { it.copy(connectionPhase = ChatConnectionPhase.Submitting) }
-                // The optimistic bubble goes up BEFORE attachment bytes are uploaded: staging costs
-                // one host round trip per file and the composer looked dead until it returned.
-                val optimisticMessages = listOf(
-                    ChatMessage(ChatMessageRole.User, text),
-                    ChatMessage(ChatMessageRole.Assistant, "", isStreaming = true),
-                )
-                fun dropOptimisticBubble() {
-                    updateChat(durableSessionId) { current ->
-                        val messages = current.messages
-                        if (messages.size >= optimisticMessages.size &&
-                            messages.takeLast(optimisticMessages.size) == optimisticMessages
-                        ) {
-                            current.copy(messages = messages.dropLast(optimisticMessages.size))
-                        } else {
-                            current
-                        }
-                    }
-                }
-                updateChat(durableSessionId) { current ->
-                    current.copy(
-                        messages = current.messages + optimisticMessages,
-                        isLoading = false,
-                        isSending = true,
-                        error = null,
-                        notice = null,
-                        billingNotice = null,
-                    )
-                }
-                promptStaged = true
-                yield()
+                // Attachment bytes are uploaded under the bubble already painted above.
                 currentCoroutineContext().ensureActive()
                 if (!isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration)) return@launch
                 var submittedText = text
@@ -4337,6 +4346,7 @@ class HermesConnectionViewModel(
                 if (liveControllers[durableSessionId]?.session !== session) {
                     throw HermesChatTransportException("Connection closed before submission")
                 }
+                promptSubmitted = true
                 if (activeRelayTarget != null) {
                     // Host SessionLease accepts params.submission_id (1..128 chars).
                     // IDs are lease-local; never retry an ambiguously accepted prompt.
@@ -4496,6 +4506,11 @@ class HermesConnectionViewModel(
                     durableSessionId in mutableSnapshots.value.chatSessions
                 ) {
                     updateChat(durableSessionId) { it.copy(connectionPhase = ChatConnectionPhase.Idle) }
+                    if (!accepted && !promptSubmitted) {
+                        // Nothing reached the host, so the bubble must come back down: the draft
+                        // stays editable and the transcript claims no delivery.
+                        dropOptimisticBubble()
+                    }
                     if (!accepted) {
                         // No turn was created, so the speculative reset has to give the
                         // recovered progress back unless newer evidence arrived since.
