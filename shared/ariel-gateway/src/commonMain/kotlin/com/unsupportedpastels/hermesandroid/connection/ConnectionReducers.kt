@@ -24,14 +24,14 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
-internal fun bulkDeletePolicyError(decision: BulkDeleteSelectionDecision): String = when {
+fun bulkDeletePolicyError(decision: BulkDeleteSelectionDecision): String = when {
     decision.tooMany -> "Select at most 500 sessions"
     decision.invalidSessionIds.isNotEmpty() -> "Selection contains a session that is no longer visible"
     decision.blockedSessionIds.isNotEmpty() -> "Stop active work before bulk deleting sessions"
     else -> "Select at least one durable session"
 }
 
-internal fun resolveModelCapabilities(
+fun resolveModelCapabilities(
     currentInfo: CurrentModelInfo?,
     options: ModelOptions?,
     selection: ModelSelection,
@@ -52,10 +52,10 @@ internal fun resolveModelCapabilities(
     )?.let { ModelCapabilities(fast = it.fast, reasoning = it.reasoning) }
 }
 
-internal fun modelIdentifiersMatch(first: String?, second: String?): Boolean =
+fun modelIdentifiersMatch(first: String?, second: String?): Boolean =
     ModelCapabilityPolicy.identifiersMatch(first, second)
 
-internal fun chatMessageFromJson(row: JsonObject): ChatMessage? {
+fun chatMessageFromJson(row: JsonObject): ChatMessage? {
     val role = when (row["role"]?.jsonPrimitive?.contentOrNull?.lowercase()) {
         "user" -> ChatMessageRole.User
         "assistant" -> ChatMessageRole.Assistant
@@ -89,7 +89,7 @@ internal fun chatMessageFromJson(row: JsonObject): ChatMessage? {
     )
 }
 
-internal fun parseRelaySessionRows(result: JsonObject): List<SessionSummary> =
+fun parseRelaySessionRows(result: JsonObject): List<SessionSummary> =
     (result["sessions"] as? JsonArray)
         .orEmpty()
         .take(MAX_RELAY_SESSIONS)
@@ -116,7 +116,7 @@ internal fun parseRelaySessionRows(result: JsonObject): List<SessionSummary> =
         }
         .distinctBy(SessionSummary::id)
 
-internal fun parseRelayTranscriptRows(result: JsonObject): List<ChatMessage> =
+fun parseRelayTranscriptRows(result: JsonObject): List<ChatMessage> =
     (result["messages"] as? JsonArray)
         .orEmpty()
         .take(100)
@@ -164,7 +164,7 @@ private fun JsonObject.transcriptToolText(): String? {
 }
 
 /** User-facing relay failure text, distinct per cause (iOS ConnectionController parity). */
-internal fun relayConnectionErrorMessage(error: Throwable): String {
+fun relayConnectionErrorMessage(error: Throwable): String {
     val failure = generateSequence(error) { it.cause }.filterIsInstance<RelayConnectionException>().firstOrNull()?.failure
     return when (failure) {
         RelayConnectionFailure.RoutingRejected ->
