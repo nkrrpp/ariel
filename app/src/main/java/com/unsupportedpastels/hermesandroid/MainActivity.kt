@@ -12,6 +12,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +46,7 @@ import com.unsupportedpastels.hermesandroid.gateway.UnsupportedBlockingKind
 import com.unsupportedpastels.hermesandroid.notifications.BackgroundConnectionPreference
 import com.unsupportedpastels.hermesandroid.notifications.ConnectionAnchorRegistry
 import com.unsupportedpastels.hermesandroid.notifications.HermesTurnNotificationService
+import com.unsupportedpastels.hermesandroid.notifications.NotificationReplyRegistry
 import com.unsupportedpastels.hermesandroid.notifications.NotificationNavigationInbox
 import com.unsupportedpastels.hermesandroid.notifications.SessionNotificationVisibilityRegistry
 import com.unsupportedpastels.hermesandroid.notifications.synchronizeVisibleSessionNotifications
@@ -139,6 +141,14 @@ class MainActivity : ComponentActivity() {
                     snapshot.authenticationState != com.unsupportedpastels.hermesandroid.gateway.AuthenticationState.Unknown
                 LaunchedEffect(anchorWanted) {
                     HermesTurnNotificationService.syncAnchor(this@MainActivity, anchorWanted)
+                }
+                // Inline replies only work while this view model is alive; that is
+                // exactly the lifetime the anchor service protects.
+                DisposableEffect(connectionViewModel) {
+                    NotificationReplyRegistry.register { sessionId, text ->
+                        connectionViewModel.sendComposerMessage(sessionId, text)
+                    }
+                    onDispose { NotificationReplyRegistry.unregister() }
                 }
                 val notificationRequest by NotificationNavigationInbox.requests.collectAsStateWithLifecycle()
                 val sharePayload by incomingShare.collectAsStateWithLifecycle()

@@ -51,6 +51,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -73,6 +74,7 @@ import com.unsupportedpastels.hermesandroid.gateway.HermesGatewaySnapshot
 import com.unsupportedpastels.hermesandroid.gateway.ModelSelection
 import com.unsupportedpastels.hermesandroid.gateway.ModelSwitchResult
 import com.unsupportedpastels.hermesandroid.relay.RelayUiState
+import com.unsupportedpastels.hermesandroid.notifications.SessionNotificationMute
 import com.unsupportedpastels.mercury.core.relay.RelayPairedTarget
 import com.unsupportedpastels.hermesandroid.navigation.ServerSettingsRoute
 import com.unsupportedpastels.hermesandroid.navigation.SettingsServersRoute
@@ -664,6 +666,7 @@ internal fun ServerSettingsScreen(
                                 },
                             )
                         }
+                        MutedSessionsRow()
                         if (snapshot.profiles.isNotEmpty()) {
                             Text("Profile", style = MaterialTheme.typography.labelLarge)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -879,5 +882,29 @@ internal fun ServerSettingsScreen(
             },
             dismissButton = { TextButton(onClick = { pendingExpensive = null }) { Text("Cancel") } },
         )
+    }
+}
+
+/**
+ * Snoozes set from a notification's "Mute for 8 hours" action, surfaced here
+ * so an early mute can be lifted without waiting for it to expire.
+ */
+@Composable
+private fun MutedSessionsRow() {
+    val context = LocalContext.current
+    var mutedCount by remember { mutableStateOf(SessionNotificationMute.mutedCount(context)) }
+    if (mutedCount == 0) return
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(if (mutedCount == 1) "1 muted session" else "$mutedCount muted sessions")
+        TextButton(
+            onClick = {
+                SessionNotificationMute.unmuteAll(context)
+                mutedCount = 0
+            },
+        ) { Text("Unmute all") }
     }
 }

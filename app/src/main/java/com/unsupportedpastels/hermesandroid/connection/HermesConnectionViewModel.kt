@@ -482,6 +482,17 @@ class HermesConnectionViewModel(
                 wasBackground = !foreground
             }
         }
+        // Network return is the other half of self-healing: a linked device can
+        // swap Wi-Fi for cellular while the app sits in the background anchor,
+        // and waiting for the next foreground transition wastes the window in
+        // which a completion notification would have arrived.
+        viewModelScope.launch {
+            var wasAvailable = relayNetworkAvailable.value
+            relayNetworkAvailable.collect { available ->
+                if (available && !wasAvailable) maybeReconnectOnForeground()
+                wasAvailable = available
+            }
+        }
     }
 
     /**
@@ -5752,13 +5763,13 @@ class HermesConnectionViewModel(
 
         for (backoffMillis in listOf(500L, 1_000L, 2_000L)) {
             // Offline time is not a failed attempt. Keep one suspended owner;
-            // Android's validated default-network callback wakes it on return.
-            // Direct mode retains its existing recovery contract.
-            if (relayTarget != null) relayNetworkAvailable.first { it }
+            // Android's validated default-network callback wakes it on return,
+            // for direct mode as well as relay.
+            relayNetworkAvailable.first { it }
             appForegroundStates.first { it }
             if (!isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration)) return
             delay(backoffMillis)
-            if (relayTarget != null) relayNetworkAvailable.first { it }
+            relayNetworkAvailable.first { it }
             appForegroundStates.first { it }
             if (!isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration)) return
             var candidate: HermesChatSession? = null

@@ -69,6 +69,13 @@
             android:name=".notifications.HermesTurnNotificationService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+        <!-- Inline reply targets only; the intent is explicit and unexported. -->
+        <receiver
+            android:name=".notifications.SessionReplyReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".notifications.SessionMuteReceiver"
+            android:exported="false" />
         <service
             android:name=".voice.VoiceConversationService"
             android:exported="false"

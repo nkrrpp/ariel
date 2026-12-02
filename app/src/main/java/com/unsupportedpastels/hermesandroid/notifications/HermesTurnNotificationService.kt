@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.RemoteInput
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -110,7 +111,9 @@ internal object SessionNotificationPoster {
         preview: String,
     ) {
         val manager = notificationManager(context)
-        if (!shouldPostSessionNotification(sessionId, SessionNotificationVisibilityRegistry.states.value)) {
+        if (!shouldPostSessionNotification(sessionId, SessionNotificationVisibilityRegistry.states.value) ||
+            SessionNotificationMute.isMuted(context, sessionId)
+        ) {
             manager.cancel(notificationId(sessionId.value, INPUT_KIND))
             return
         }
@@ -122,7 +125,9 @@ internal object SessionNotificationPoster {
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(openAppIntent(context, sessionId.value))
-            .addAction(0, "Review in Mercury", openAppIntent(context, sessionId.value))
+            .addAction(replyAction(context, sessionId, INPUT_KIND))
+            .addAction(muteAction(context, sessionId))
+            .addAction(0, "Open session", openAppIntent(context, sessionId.value))
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -143,7 +148,9 @@ internal object SessionNotificationPoster {
             NotificationTextPolicy.completionStatusFromWire(status),
         )
         manager.cancel(notificationId(sessionId.value, INPUT_KIND))
-        if (!shouldPostSessionNotification(sessionId, SessionNotificationVisibilityRegistry.states.value)) {
+        if (!shouldPostSessionNotification(sessionId, SessionNotificationVisibilityRegistry.states.value) ||
+            SessionNotificationMute.isMuted(context, sessionId)
+        ) {
             manager.cancel(notificationId(sessionId.value, COMPLETE_KIND))
             return
         }
@@ -154,6 +161,8 @@ internal object SessionNotificationPoster {
             .setContentText(preview)
             .setStyle(NotificationCompat.BigTextStyle().bigText(preview))
             .setContentIntent(openAppIntent(context, sessionId.value))
+            .addAction(replyAction(context, sessionId, COMPLETE_KIND))
+            .addAction(muteAction(context, sessionId))
             .addAction(0, "Open session", openAppIntent(context, sessionId.value))
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
@@ -200,6 +209,38 @@ internal object SessionNotificationPoster {
 
     private fun notificationId(sessionId: String, kind: Int): Int = 31 * sessionId.hashCode() + kind
 
+    /**
+     * Inline reply action. Mutable on purpose: RemoteInput results are attached
+     * to the broadcast by the system, which needs a mutable PendingIntent. The
+     * intent is explicit, so no other app can deliver to this receiver.
+     */
+    private fun replyAction(context: Context, sessionId: DurableSessionId, kind: Int): NotificationCompat.Action {
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            notificationId(sessionId.value, kind),
+            SessionReplyReceiver.intent(context, sessionId, NotificationReplyRegistry.newRequestId()),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+        )
+        val remoteInput = RemoteInput.Builder(SessionReplyReceiver.KEY_REPLY)
+            .setLabel("Reply")
+            .build()
+        return NotificationCompat.Action.Builder(0, "Reply", pendingIntent)
+            .addRemoteInput(remoteInput)
+            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+            .build()
+    }
+
+    /** Mute this session for the work day; a mute that silently expires beats one nobody turns off. */
+    private fun muteAction(context: Context, sessionId: DurableSessionId): NotificationCompat.Action {
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            notificationId(sessionId.value, MUTE_KIND),
+            SessionMuteReceiver.intent(context, sessionId),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        return NotificationCompat.Action.Builder(0, "Mute for 8 hours", pendingIntent).build()
+    }
+
     private fun openAppIntent(context: Context, sessionId: String?): PendingIntent {
         if (sessionId == null) {
             val intent = Intent(context, MainActivity::class.java).apply {
@@ -225,6 +266,7 @@ internal object SessionNotificationPoster {
     private const val CHANNEL_COMPLETE = "hermes_task_complete"
     private const val INPUT_KIND = 1
     private const val COMPLETE_KIND = 2
+    private const val MUTE_KIND = 3
 }
 
 /**
