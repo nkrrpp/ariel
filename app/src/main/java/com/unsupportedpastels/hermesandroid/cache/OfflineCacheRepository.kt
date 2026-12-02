@@ -256,6 +256,8 @@ class EncryptedOfflineCacheRepository(
             legacy.forEach(editor::remove)
             rowMemo.clear()
         }
+        // The retired opt-in switch is no longer read; drop its leftover flag.
+        editor.remove("transcript_caching_enabled")
         editor.putBoolean(LAYOUT_MIGRATED_KEY, true)
         commit(editor)
     }
