@@ -29,10 +29,12 @@ class ManagedVideoBlockTest {
         var requested: String? = null
         rule.setContent {
             MaterialTheme {
+              ProvideAndroidMarkdownMedia {
                 MarkdownMessage("MEDIA:/a/clip.mp4", loadManagedVideo = { path ->
                     requested = path
                     Result.failure(IllegalStateException("private transport detail"))
                 })
+              }
             }
         }
         rule.runOnIdle { assertEquals(null, requested) }
