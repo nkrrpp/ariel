@@ -185,6 +185,9 @@ private const val BACKGROUND_REGISTRY_POLL_MILLIS = 30_000L
  */
 private const val SESSION_KEEP_ALIVE_MILLIS = 45_000L
 
+/** How long a header plan glyph trusts one `session.account_usage` read. */
+private const val ACCOUNT_USAGE_REFRESH_MILLIS = 10 * 60_000L
+
 /**
  * `command.dispatch` error code for "this is not a command I dispatch": the host
  * reserves it for worker commands (`/help`, `/status`, `/usage`, …) that the client
@@ -6173,6 +6176,28 @@ class HermesConnectionViewModel(
         }
     }
 
+    /** Last successful/last-attempted plan read per session, so opening a chat costs one read. */
+    private val accountUsageFetchedAt = mutableMapOf<DurableSessionId, Long>()
+
+    /**
+     * Fills the header's plan glyph without the insights sheet: one `session.account_usage` read per
+     * session per 10 minutes, silent on failure (a provider with no usage API simply has no glyph).
+     */
+    private fun refreshAccountUsageInBackground(durableSessionId: DurableSessionId) {
+        val now = System.currentTimeMillis()
+        val last = accountUsageFetchedAt[durableSessionId] ?: 0L
+        if (now - last < ACCOUNT_USAGE_REFRESH_MILLIS) return
+        val controller = sessionControllerRegistry.controller(durableSessionId) ?: return
+        accountUsageFetchedAt[durableSessionId] = now
+        viewModelScope.launch {
+            val usage = runCatching {
+                controller.session.loadAccountUsage(controller.runtimeSessionId)
+            }.getOrNull() ?: return@launch
+            if (usage.isEmpty) return@launch
+            updateChat(durableSessionId) { it.copy(accountUsage = usage) }
+        }
+    }
+
     /**
      * Keeps a scale-to-zero host awake while this chat's socket is attached.
      *
@@ -6204,6 +6229,7 @@ class HermesConnectionViewModel(
         if (controller.keepAliveJob?.isActive != true) {
             controller.keepAliveJob = startSessionKeepAlive(session)
         }
+        refreshAccountUsageInBackground(durableSessionId)
         session.relayLeaseSnapshot?.let { snapshot ->
             updateChat(durableSessionId) { current ->
                 current.copy(backgroundTasks = current.backgroundTasks.recoverRelayTasks(

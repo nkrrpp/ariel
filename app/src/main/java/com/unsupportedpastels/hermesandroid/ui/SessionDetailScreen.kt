@@ -138,6 +138,7 @@ import com.unsupportedpastels.hermesandroid.gateway.ChatSessionSnapshot
 import com.unsupportedpastels.hermesandroid.gateway.UnsupportedBlockingKind
 import com.unsupportedpastels.hermesandroid.gateway.SlashCompletionItem
 import com.unsupportedpastels.hermesandroid.gateway.ValidReasoningEfforts
+import com.unsupportedpastels.hermesandroid.gateway.usageWindows
 import com.unsupportedpastels.hermesandroid.files.ManagedVideoMedia
 import com.unsupportedpastels.hermesandroid.files.HostFileContent
 import com.unsupportedpastels.hermesandroid.files.HostFileListing
@@ -1390,6 +1391,13 @@ internal fun SessionDetailScreen(
                 SessionContextRing(
                     percent = sessionContextPercent(chat),
                     artifactCount = sessionArtifacts.size,
+                    onClick = {
+                        showSessionInsights = true
+                        if (maintenanceAvailable) onLoadSessionInsights()
+                    },
+                )
+                SessionUsageGlyph(
+                    windows = chat.accountUsage?.let(::usageWindows).orEmpty(),
                     onClick = {
                         showSessionInsights = true
                         if (maintenanceAvailable) onLoadSessionInsights()

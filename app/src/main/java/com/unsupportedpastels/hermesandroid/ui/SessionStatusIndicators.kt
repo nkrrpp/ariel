@@ -36,6 +36,7 @@ import com.unsupportedpastels.hermesandroid.app.RunStatus
 import com.unsupportedpastels.hermesandroid.app.RunToolRow
 import com.unsupportedpastels.hermesandroid.app.RunToolState
 import com.unsupportedpastels.hermesandroid.gateway.ChatSessionSnapshot
+import com.unsupportedpastels.hermesandroid.gateway.UsageWindow
 import com.unsupportedpastels.hermesandroid.theme.LocalHermesSemanticColors
 
 internal fun sessionContextPercent(chat: ChatSessionSnapshot): Double? {
@@ -88,6 +89,47 @@ internal fun SessionContextRing(
             )
             Text(
                 percent?.let { it.coerceIn(0.0, 99.0).toInt().toString() } ?: "–",
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
+ * The remaining-plan symbol next to the context ring: one small ring for the tightest window
+ * (`Today` / `This week` / `This month`), no wording. Silent when the host reports no windows —
+ * an unknown quota is not worth a glyph. Tapping opens the same insights sheet as the ring.
+ */
+@Composable
+internal fun SessionUsageGlyph(windows: List<UsageWindow>, onClick: () -> Unit) {
+    val tightest = windows.firstOrNull() ?: return
+    val remaining = tightest.remainingPercent
+    val color = when {
+        remaining <= 15 -> MaterialTheme.colorScheme.error
+        remaining <= 35 -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.primary
+    }
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .size(32.dp)
+            .semantics {
+                contentDescription = "${tightest.label}: $remaining% left"
+                tightest.resetNote?.let { stateDescription = it }
+            },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(
+                progress = { remaining / 100f },
+                modifier = Modifier.size(22.dp),
+                color = color,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                strokeWidth = 2.5.dp,
+            )
+            Text(
+                "$",
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,

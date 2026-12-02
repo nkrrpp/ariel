@@ -162,6 +162,19 @@ data class AccountUsage(
     val isEmpty: Boolean get() = lines.isEmpty() && nousLines.isEmpty()
 }
 
+/**
+ * One plan window out of the host's `/usage` block (`Today  [||   ] 15% used · resets in 11h`).
+ * The numbers matter for the header glyph; [resetNote] is what the tooltip and the insights list
+ * already show, kept verbatim from the host.
+ */
+data class UsageWindow(
+    val label: String,
+    val usedPercent: Int,
+    val resetNote: String? = null,
+) {
+    val remainingPercent: Int get() = (100 - usedPercent).coerceIn(0, 100)
+}
+
 /** What a `command.dispatch` answer tells the client to do. */
 enum class CommandDispatchType { Exec, Plugin, Alias, Send, Prefill, Skill, Unknown }
 

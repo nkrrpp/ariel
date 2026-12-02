@@ -334,6 +334,25 @@ internal fun parseAccountUsage(result: JsonObject): AccountUsage = AccountUsage(
     nousRoute = (result["nous_route"] as? JsonPrimitive)?.booleanOrNull == true,
 )
 
+/** `Today  [||        ]  15% used  ·  resets in 11h` — the host's own gauge line. */
+private val USAGE_WINDOW_LINE = Regex("""^(Today|This week|This month)\s+\[[^\]]*]\s+(\d{1,3})%\s*used\s*(?:·\s*(.+))?$""")
+
+/**
+ * The plan windows inside the host's `/usage` block, tightest first.
+ *
+ * Text is the only carrier: the numeric `nous_usage` model is absent whenever the portal balance
+ * is unavailable, but these lines are rendered from the same read and always carry a percentage.
+ */
+internal fun usageWindows(usage: AccountUsage): List<UsageWindow> =
+    usage.nousLines.mapNotNull { line ->
+        val match = USAGE_WINDOW_LINE.matchEntire(line.trim()) ?: return@mapNotNull null
+        UsageWindow(
+            label = match.groupValues[1],
+            usedPercent = match.groupValues[2].toIntOrNull()?.coerceIn(0, 100) ?: return@mapNotNull null,
+            resetNote = match.groupValues.getOrNull(3)?.trim()?.takeIf { it.isNotEmpty() },
+        )
+    }.sortedByDescending { it.usedPercent }
+
 /**
  * Tolerantly parsed `command.dispatch` result: the host answers a directive, not
  * free text, so an unknown ``type`` must be rejected rather than rendered.
