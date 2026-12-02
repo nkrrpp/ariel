@@ -19,7 +19,7 @@ import java.nio.charset.StandardCharsets
  * via `POST /api/auth/ws-ticket`, never a bearer token in the URL. The URL is
  * never logged (it carries the ticket).
  */
-internal fun speakStreamUrl(origin: ServerOrigin, ticket: String, profile: String): String {
+fun speakStreamUrl(origin: ServerOrigin, ticket: String, profile: String): String {
     val encodedTicket = URLEncoder.encode(ticket, StandardCharsets.UTF_8.name())
     val encodedProfile = URLEncoder.encode(profile.take(64), StandardCharsets.UTF_8.name())
     return "${origin.webSocketValue}/api/audio/speak-stream?ticket=$encodedTicket&profile=$encodedProfile"

@@ -110,7 +110,7 @@ class ManagedVideoCache(private val root: File?) {
         const val PART_SUFFIX = ".part"
         private const val STALE_PART_MILLIS = 24 * 60 * 60 * 1000L
 
-        internal fun sha256Hex(value: String): String = MessageDigest
+        fun sha256Hex(value: String): String = MessageDigest
             .getInstance("SHA-256")
             .digest(value.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }

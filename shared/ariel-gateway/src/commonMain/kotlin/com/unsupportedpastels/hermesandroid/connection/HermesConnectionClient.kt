@@ -318,15 +318,15 @@ private val TRANSCRIPT_PAGE_LIMITS = intArrayOf(100, 50, 25, 10, 5, 1)
 private const val MAX_DURABLE_SESSIONS = 20
 private const val MAX_SESSION_PAGE_SIZE = 500
 private const val MAX_HOST_DIRECTORY_ENTRIES = 500
-internal const val MAX_CRON_RUNS = 20
+const val MAX_CRON_RUNS = 20
 private const val MAX_MANAGED_IMAGE_BYTES = 10 * 1024 * 1024
 private const val MAX_MANAGED_VIDEO_BYTES = 256L * 1024 * 1024
 private const val DEFAULT_VIDEO_STREAM_BUFFER_BYTES = 64 * 1024
-internal const val MAX_EFFECTIVE_CONTEXT_LENGTH = 100_000_000
+const val MAX_EFFECTIVE_CONTEXT_LENGTH = 100_000_000
 private const val MAX_HOST_FILE_LISTING_BODY_BYTES = 512 * 1024
 private const val MAX_HOST_FILE_READ_BODY_BYTES = 1024 * 1024
 
-internal fun HttpClientConfig<*>.configureHermesHttpClient() {
+fun HttpClientConfig<*>.configureHermesHttpClient() {
     followRedirects = false
     // Installed with no defaults so ordinary chat/REST requests keep their
     // engine-level timeout behaviour. Long-running `/api/audio/…` calls opt into
@@ -334,7 +334,7 @@ internal fun HttpClientConfig<*>.configureHermesHttpClient() {
     install(HttpTimeout)
 }
 
-internal fun HttpRequestBuilder.hermesAuth(accessToken: String?) {
+fun HttpRequestBuilder.hermesAuth(accessToken: String?) {
     accessToken?.takeIf(String::isNotBlank)?.let(::bearerAuth)
 }
 
@@ -649,7 +649,7 @@ interface HermesConnectionClient {
     ): List<CronJobRun> = throw HermesCronRestLegacyUnsupportedException(CronRestEndpoint.Runs)
 }
 
-internal suspend fun authenticatedConnectionConcurrently(
+suspend fun authenticatedConnectionConcurrently(
     loadUser: suspend () -> String,
     loadSessions: suspend () -> List<SessionSummary>,
 ): AuthenticatedHermesConnection = coroutineScope {
@@ -1893,7 +1893,7 @@ class HttpHermesConnectionClient(
         maxBytes = MAX_MANAGED_VIDEO_BYTES,
     )
 
-    internal suspend fun streamManagedVideoToFile(
+    suspend fun streamManagedVideoToFile(
         serverOrigin: ServerOrigin,
         accessToken: String?,
         path: String,
@@ -2053,7 +2053,7 @@ class HttpHermesConnectionClient(
     }
 }
 
-internal fun parseBulkDeleteResponse(
+fun parseBulkDeleteResponse(
     body: String,
     requestedCount: Int,
 ): BulkDeleteResult {

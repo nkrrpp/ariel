@@ -103,7 +103,7 @@ object SpeechStreamProtocol {
 }
 
 /** Parsed server control frame. */
-internal sealed interface SpeechServerFrame {
+sealed interface SpeechServerFrame {
     data class Start(val sampleRate: Int, val channels: Int) : SpeechServerFrame
 
     data object End : SpeechServerFrame
@@ -113,7 +113,7 @@ internal sealed interface SpeechServerFrame {
     data object Unknown : SpeechServerFrame
 }
 
-internal fun parseSpeechServerFrame(text: String): SpeechServerFrame {
+fun parseSpeechServerFrame(text: String): SpeechServerFrame {
     if (text.length > SpeechStreamProtocol.MAX_TEXT_FRAME_BYTES) return SpeechServerFrame.Unknown
     val root = try {
         Json.parseToJsonElement(text) as? JsonObject

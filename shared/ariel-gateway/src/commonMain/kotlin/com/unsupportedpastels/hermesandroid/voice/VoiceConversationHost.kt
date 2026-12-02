@@ -556,7 +556,7 @@ class VoiceConversationHost(
 }
 
 /** Wraps a sink to arm playback protection before the first PCM write. */
-internal class FirstAudioNotifyingSink(
+class FirstAudioNotifyingSink(
     private val delegate: PcmSpeechSink,
     private val onFirstAudio: () -> Unit,
 ) : PcmSpeechSink {
