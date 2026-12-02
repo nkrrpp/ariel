@@ -95,7 +95,7 @@ internal enum class SettingsSection(val title: String, val summary: String) {
     Connection("Connection & profile", "Version, sign-in, and active profile"),
     Model("Default model", "Model and reasoning for new chats"),
     Voice("Voice", "Dictation and hands-free conversation"),
-    Offline("Offline & privacy", "Save conversations for offline reading"),
+    Offline("Local cache", "Saved locally for instant open"),
     Jobs("Scheduled jobs", "Cron jobs running on this server"),
     Account("Account", "Sign out of this server"),
 }
@@ -188,11 +188,9 @@ internal fun ServerSettingsScreen(
     onRemoveServer: suspend (ServerOrigin) -> Result<Unit> = { _ ->
         Result.failure(UnsupportedOperationException("Removing servers is unavailable"))
     },
-    transcriptCachingEnabled: Boolean = false,
-    onTranscriptCachingChanged: (Boolean) -> Unit = {},
     backgroundConnectionEnabled: Boolean = false,
     onBackgroundConnectionChanged: (Boolean) -> Unit = {},
-    onClearOfflineCache: () -> Unit = {},
+    onClearLocalCache: () -> Unit = {},
     onLoadManagementSettings: (String) -> Unit = {},
     onSetProfileDefaultModel: suspend (ModelSelection, Boolean) -> ModelSwitchResult = { _, _ ->
         ModelSwitchResult(accepted = false)
@@ -749,28 +747,14 @@ internal fun ServerSettingsScreen(
                         }
                     }
                     if (SettingsSection.Offline in visibleSections) {
-                        Text("Offline & privacy", style = MaterialTheme.typography.titleMedium)
+                        Text("Local cache", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Session titles are always kept so your list works offline. " +
-                                "Turn this on to also save recent conversations — encrypted on this " +
-                                "device — so you can read them without a connection. Off by default.",
+                            "Recent sessions and conversations are kept on this device — encrypted — " +
+                                "so they open instantly. Everything is replaced by the server's copy " +
+                                "as soon as it answers; nothing is shown in place of live data.",
                             style = MaterialTheme.typography.bodySmall,
                         )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("Save conversations for offline reading")
-                            Switch(
-                                checked = transcriptCachingEnabled,
-                                onCheckedChange = onTranscriptCachingChanged,
-                                modifier = Modifier.semantics {
-                                    contentDescription = "Save conversations for offline reading"
-                                },
-                            )
-                        }
-                        TextButton(onClick = onClearOfflineCache) { Text("Clear offline cache") }
+                        TextButton(onClick = onClearLocalCache) { Text("Clear local cache") }
                     }
                     if (SettingsSection.Account in visibleSections) {
                         TextButton(onClick = { coroutineScope.launch { onLogout() } }) { Text("Log out") }

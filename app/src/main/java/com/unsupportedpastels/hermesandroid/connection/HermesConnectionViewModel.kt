@@ -200,9 +200,6 @@ class HermesConnectionViewModel(
     private val _homeRefreshing = MutableStateFlow(false)
     val homeRefreshing: StateFlow<Boolean> = _homeRefreshing.asStateFlow()
 
-    val transcriptCachingEnabled: StateFlow<Boolean> = cacheRepository?.transcriptCachingEnabled
-        ?: MutableStateFlow(false)
-
     private val connectionCoordinator = ConnectionCoordinator()
     private val sessionControllerRegistry = PerSessionControllerRegistry()
     private val queuedSubmissions = mutableSetOf<ControllerOperation>()
@@ -839,11 +836,7 @@ class HermesConnectionViewModel(
         )
     }
 
-    fun setTranscriptCachingEnabled(enabled: Boolean): Job = viewModelScope.launch {
-        cacheRepository?.setTranscriptCachingEnabled(enabled)
-    }
-
-    fun clearOfflineCache(): Job = viewModelScope.launch {
+    fun clearLocalCache(): Job = viewModelScope.launch {
         val expectedOrigin = activeOrigin
         val expectedGeneration = generation
         cacheRepository?.clear(null)

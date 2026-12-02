@@ -451,7 +451,7 @@ class HermesConnectionViewModelTest {
         )
         advanceUntilIdle()
 
-        viewModel.clearOfflineCache().join()
+        viewModel.clearLocalCache().join()
 
         assertEquals(CacheSource.Live, viewModel.snapshots.value.sessionMetadataSource)
         assertEquals(listOf(live), viewModel.snapshots.value.durableSessions)
@@ -3879,7 +3879,6 @@ private class RecordingOfflineCacheRepository(
     private val snapshots: Map<CacheScope, OfflineCacheSnapshot> = emptyMap(),
     private val readBarrier: CompletableDeferred<Unit>? = null,
 ) : OfflineCacheRepository {
-    override val transcriptCachingEnabled = MutableStateFlow(false)
     val clearedScopes = mutableListOf<CacheScope?>()
     val clearedTranscriptScopes = mutableListOf<CacheScope?>()
 
@@ -3911,9 +3910,6 @@ private class RecordingOfflineCacheRepository(
         clearedScopes += scope
     }
 
-    override suspend fun setTranscriptCachingEnabled(enabled: Boolean) {
-        transcriptCachingEnabled.value = enabled
-    }
 }
 
 private data class SessionProfileRequest(

@@ -408,7 +408,7 @@ internal fun SessionListScreen(
                 )
                 if (snapshot.sessionMetadataSource == CacheSource.Cached) {
                     Text(
-                        "Cached offline data — reconnecting to Hermes",
+                        "Saved copy — connecting to Hermes",
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                         color = MaterialTheme.colorScheme.tertiary,
                         style = MaterialTheme.typography.labelMedium,

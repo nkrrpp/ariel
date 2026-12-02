@@ -16,9 +16,6 @@ import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -26,13 +23,20 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** The bounded, encrypted local cache contract. Transcript bodies are opt-in. */
+/**
+ * The bounded, encrypted local cache contract.
+ *
+ * This is a paint cache, not an offline mode: it exists so a list and a
+ * transcript can appear on the first frame, and every read is replaced by live
+ * data as soon as the transport answers. Nothing here is user-selectable.
+ */
 object OfflineCachePolicy {
     const val MAX_SESSION_COUNT = 100
     const val MAX_MESSAGES_PER_SESSION = 200
     const val MAX_BODY_BYTES = 128 * 1024
     const val MAX_TOTAL_BYTES = 4 * 1024 * 1024
-    const val RETENTION_SECONDS = 30L * 24L * 60L * 60L
+    /** A snapshot older than this is not worth painting. */
+    const val RETENTION_SECONDS = 7L * 24L * 60L * 60L
     const val MAX_TEXT_BYTES = 4 * 1024
     const val MAX_ID_BYTES = 256
 }
@@ -58,8 +62,6 @@ data class CachedSession(
 data class OfflineCacheSnapshot(val sessions: List<CachedSession> = emptyList())
 
 interface OfflineCacheRepository {
-    val transcriptCachingEnabled: StateFlow<Boolean>
-
     suspend fun read(scope: CacheScope, nowEpochSeconds: Long): OfflineCacheSnapshot
 
     /**
@@ -84,7 +86,6 @@ interface OfflineCacheRepository {
     suspend fun clearTranscriptTails(scope: CacheScope? = null)
     suspend fun clearTranscriptTailsForOrigin(origin: ServerOrigin) = Unit
     suspend fun clear(scope: CacheScope? = null)
-    suspend fun setTranscriptCachingEnabled(enabled: Boolean)
 }
 
 class EncryptedOfflineCacheRepository(
@@ -98,9 +99,6 @@ class EncryptedOfflineCacheRepository(
         .getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val aead by lazy(LazyThreadSafetyMode.SYNCHRONIZED, aeadFactory)
-    private val mutableTranscriptCachingEnabled = MutableStateFlow(
-        preferences.getBoolean(TRANSCRIPT_CACHING_ENABLED_KEY, false),
-    )
     private val operationMutex = Mutex()
 
     /**
@@ -111,9 +109,6 @@ class EncryptedOfflineCacheRepository(
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, StoredCacheRow>): Boolean =
             size > ROW_MEMO_CAPACITY
     }
-
-    override val transcriptCachingEnabled: StateFlow<Boolean> =
-        mutableTranscriptCachingEnabled.asStateFlow()
 
     override suspend fun read(scope: CacheScope, nowEpochSeconds: Long): OfflineCacheSnapshot =
         withOperationLock {
@@ -163,7 +158,7 @@ class EncryptedOfflineCacheRepository(
                 val row = storedRow(
                     scope = scope,
                     summary = summary,
-                    messages = if (mutableTranscriptCachingEnabled.value) old?.messages.orEmpty() else emptyList(),
+                    messages = old?.messages.orEmpty(),
                     updatedAtEpochSeconds = nowEpochSeconds,
                 )
                 rowMemo[key] = row
@@ -179,7 +174,7 @@ class EncryptedOfflineCacheRepository(
         messages: List<ChatMessage>,
         nowEpochSeconds: Long,
     ) = withOperationLock {
-        if (!mutableTranscriptCachingEnabled.value || summary.isLocalDraft) return@withOperationLock
+        if (summary.isLocalDraft) return@withOperationLock
         val row = storedRow(
             scope = scope,
             summary = summary,
@@ -224,12 +219,6 @@ class EncryptedOfflineCacheRepository(
         }
         if (scope == null) rowMemo.clear()
         commit(editor)
-    }
-
-    override suspend fun setTranscriptCachingEnabled(enabled: Boolean) = withOperationLock {
-        commit(preferences.edit().putBoolean(TRANSCRIPT_CACHING_ENABLED_KEY, enabled))
-        mutableTranscriptCachingEnabled.value = enabled
-        if (!enabled) clearTranscriptTailsLocked(null, currentEpochSeconds())
     }
 
     private fun clearTranscriptTailsLocked(scope: CacheScope?, nowEpochSeconds: Long) {
@@ -364,7 +353,7 @@ class EncryptedOfflineCacheRepository(
             sessionId = safeSummary.id.value,
             updatedAtEpochSeconds = updatedAtEpochSeconds.coerceAtLeast(0L),
             summary = StoredSummary.from(safeSummary),
-            messages = if (mutableTranscriptCachingEnabled.value) messages else emptyList(),
+            messages = messages,
         )
     }
 
@@ -396,7 +385,7 @@ class EncryptedOfflineCacheRepository(
 
     private fun toCachedSession(row: StoredCacheRow): CachedSession = CachedSession(
         summary = row.summary.toSession(row.sessionId, row.profile),
-        messages = if (mutableTranscriptCachingEnabled.value) row.messages.mapNotNull { it.toMessage() } else emptyList(),
+        messages = row.messages.mapNotNull { it.toMessage() },
         updatedAtEpochSeconds = row.updatedAtEpochSeconds,
     )
 
@@ -424,7 +413,6 @@ class EncryptedOfflineCacheRepository(
         const val KEYSET_NAME = "offline_session_cache_keyset"
         const val MASTER_KEY_URI = "android-keystore://offline_session_cache_master"
         const val ROW_PREFIX = "row-"
-        const val TRANSCRIPT_CACHING_ENABLED_KEY = "transcript_caching_enabled"
         const val LAYOUT_MIGRATED_KEY = "row_layout_v2"
         const val ROW_MEMO_CAPACITY = 8
 

@@ -121,8 +121,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val relayState by relayViewModel.state.collectAsStateWithLifecycle()
-                val transcriptCachingEnabled by connectionViewModel.transcriptCachingEnabled
-                    .collectAsStateWithLifecycle()
                 val backgroundConnectionEnabled by backgroundConnectionPreference.enabled
                     .collectAsStateWithLifecycle()
                 // The anchor notification mirrors the live socket so the user can
@@ -191,15 +189,11 @@ class MainActivity : ComponentActivity() {
                     },
                     onRelayCancelPairing = relayViewModel::cancelPairing,
                     onRelayRetry = relayViewModel::resetFailure,
-                    transcriptCachingEnabled = transcriptCachingEnabled,
-                    onTranscriptCachingChanged = { enabled ->
-                        connectionViewModel.setTranscriptCachingEnabled(enabled)
-                    },
                     backgroundConnectionEnabled = backgroundConnectionEnabled,
                     onBackgroundConnectionChanged = { enabled ->
                         backgroundConnectionPreference.setEnabled(enabled)
                     },
-                    onClearOfflineCache = { connectionViewModel.clearOfflineCache() },
+                    onClearLocalCache = { connectionViewModel.clearLocalCache() },
                     sharePayload = sharePayload,
                     onSharePayloadConsumed = { incomingShare.value = null },
                     requestedSessionId = notificationRequest?.sessionId,
@@ -336,11 +330,9 @@ internal fun HermesAppHost(
     onRelayRemove: (RelayPairedTarget) -> Unit = {},
     onRelayCancelPairing: () -> Unit = {},
     onRelayRetry: () -> Unit = {},
-    transcriptCachingEnabled: Boolean = false,
-    onTranscriptCachingChanged: (Boolean) -> Unit = {},
     backgroundConnectionEnabled: Boolean = false,
     onBackgroundConnectionChanged: (Boolean) -> Unit = {},
-    onClearOfflineCache: () -> Unit = {},
+    onClearLocalCache: () -> Unit = {},
     sharePayload: SharePayload? = null,
     onSharePayloadConsumed: () -> Unit = {},
     requestedSessionId: DurableSessionId? = null,
@@ -513,11 +505,9 @@ internal fun HermesAppHost(
         onRelayRemove = onRelayRemove,
         onRelayCancelPairing = onRelayCancelPairing,
         onRelayRetry = onRelayRetry,
-        transcriptCachingEnabled = transcriptCachingEnabled,
-        onTranscriptCachingChanged = onTranscriptCachingChanged,
         backgroundConnectionEnabled = backgroundConnectionEnabled,
         onBackgroundConnectionChanged = onBackgroundConnectionChanged,
-        onClearOfflineCache = onClearOfflineCache,
+        onClearLocalCache = onClearLocalCache,
         onSaveServerOrigin = { origin ->
             connectionViewModel?.leaveRelayMode()
             viewModel.save(origin).await()

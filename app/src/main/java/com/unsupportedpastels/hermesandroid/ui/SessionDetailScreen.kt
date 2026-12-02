@@ -466,7 +466,7 @@ internal fun SessionDetailScreen(
             }
             if (chat.transcriptSource == CacheSource.Cached) {
                 Text(
-                    "Cached transcript — reconnecting to Hermes",
+                    "Saved copy — connecting to Hermes",
                     color = MaterialTheme.colorScheme.tertiary,
                     style = MaterialTheme.typography.labelMedium,
                 )

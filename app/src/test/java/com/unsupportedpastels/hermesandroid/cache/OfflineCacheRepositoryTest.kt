@@ -57,7 +57,6 @@ class OfflineCacheRepositoryTest {
             summary("session-$index")
         }
         repository.writeMetadata(first, sessions, nowEpochSeconds = 10_000)
-        repository.setTranscriptCachingEnabled(true)
         repository.writeTranscript(
             first,
             summary("session-0"),
@@ -91,7 +90,6 @@ class OfflineCacheRepositoryTest {
     fun completionPresentationMetadataSurvivesEncryptedCacheRoundTrip() = runTest {
         val scope = CacheScope(ServerOrigin.parse("https://one.example"), "default")
         val message = ChatMessage(ChatMessageRole.User, "New envelope", displayKind = "async_delegation_complete")
-        repository.setTranscriptCachingEnabled(true)
         repository.writeTranscript(scope, summary("notice"), listOf(message), nowEpochSeconds = 10)
         val restored = repository.read(scope, 11).sessions.single().messages.single()
         assertEquals(message, restored)
@@ -100,28 +98,9 @@ class OfflineCacheRepositoryTest {
     }
 
     @Test
-    fun disablingTranscriptCachingClearsBodiesButKeepsMetadata() = runTest {
-        val scope = CacheScope(ServerOrigin.parse("https://one.example"), "default")
-        repository.setTranscriptCachingEnabled(true)
-        repository.writeTranscript(
-            scope,
-            summary("session"),
-            listOf(ChatMessage(ChatMessageRole.User, "private body")),
-            nowEpochSeconds = 10,
-        )
-        repository.setTranscriptCachingEnabled(false)
-
-        val cached = repository.read(scope, 11)
-
-        assertEquals(1, cached.sessions.size)
-        assertTrue(cached.sessions.single().messages.isEmpty())
-    }
-
-    @Test
     fun clearTranscriptTailsAndDeleteSessionAreScoped() = runTest {
         val scope = CacheScope(ServerOrigin.parse("https://one.example"), "default")
         val other = CacheScope(ServerOrigin.parse("https://two.example"), "default")
-        repository.setTranscriptCachingEnabled(true)
         repository.writeTranscript(scope, summary("one"), listOf(ChatMessage(ChatMessageRole.User, "body")), 10)
         repository.writeTranscript(other, summary("two"), listOf(ChatMessage(ChatMessageRole.User, "body")), 10)
 
@@ -138,7 +117,6 @@ class OfflineCacheRepositoryTest {
         val first = CacheScope(origin, "default")
         val secondProfile = CacheScope(origin, "work")
         val otherOrigin = CacheScope(ServerOrigin.parse("https://two.example"), "default")
-        repository.setTranscriptCachingEnabled(true)
         listOf(first, secondProfile, otherOrigin).forEachIndexed { index, scope ->
             repository.writeTranscript(
                 scope,
@@ -156,7 +134,7 @@ class OfflineCacheRepositoryTest {
     }
 
     @Test
-    fun disablingCachingWaitsForAnInFlightWriteBeforeClearingTails() = runTest {
+    fun clearTranscriptTailsWaitsForAnInFlightWrite() = runTest {
         val enteredEncryption = CountDownLatch(1)
         val releaseEncryption = CountDownLatch(1)
         val clearReached = CountDownLatch(1)
@@ -168,7 +146,6 @@ class OfflineCacheRepositoryTest {
             check(allowClear.await(10, TimeUnit.SECONDS))
             11L
         }
-        repository.setTranscriptCachingEnabled(true)
         aead.pauseNextEncryption = true
 
         val writer = async(Dispatchers.IO) {
@@ -181,11 +158,11 @@ class OfflineCacheRepositoryTest {
         }
         check(enteredEncryption.await(10, TimeUnit.SECONDS))
         val optOut = async(Dispatchers.IO) {
-            repository.setTranscriptCachingEnabled(false)
+            repository.clearTranscriptTails(scope)
         }
         try {
             assertFalse(
-                "Opt-out started clearing while an earlier write was still encrypting",
+                "Clearing started while an earlier write was still encrypting",
                 clearReached.await(1, TimeUnit.SECONDS),
             )
             releaseEncryption.countDown()
@@ -216,7 +193,6 @@ class OfflineCacheRepositoryTest {
             check(allowClear.await(10, TimeUnit.SECONDS))
             11L
         }
-        repository.setTranscriptCachingEnabled(true)
         aead.pauseNextEncryption = true
 
         val writer = async(Dispatchers.IO) {
@@ -257,7 +233,6 @@ class OfflineCacheRepositoryTest {
         val aead = PausingAead(enteredEncryption, releaseEncryption)
         val scope = CacheScope(ServerOrigin.parse("https://one.example"), "default")
         repository = repository(aead)
-        repository.setTranscriptCachingEnabled(true)
         repository.writeTranscript(
             scope,
             summary("session"),
@@ -315,7 +290,6 @@ class OfflineCacheRepositoryTest {
         )
         val scope = CacheScope(ServerOrigin.parse("https://one.example"), "default")
         repository = repository(aead)
-        repository.setTranscriptCachingEnabled(true)
         aead.pauseMetadataEncryption = true
 
         val metadata = async(Dispatchers.IO) {
@@ -424,7 +398,6 @@ class OfflineCacheRepositoryTest {
     @Test
     fun readSessionDecryptsOnlyItsOwnRow() = runTest {
         val scope = CacheScope(ServerOrigin.parse("https://one.example"), "default")
-        repository.setTranscriptCachingEnabled(true)
         repository.writeTranscript(
             scope,
             summary("keep"),
@@ -448,7 +421,6 @@ class OfflineCacheRepositoryTest {
         val scope = CacheScope(ServerOrigin.parse("https://one.example"), "default")
         val otherProfile = CacheScope(scope.origin, "work")
         val otherOrigin = CacheScope(ServerOrigin.parse("https://two.example"), "default")
-        repository.setTranscriptCachingEnabled(true)
         repository.writeTranscript(
             scope,
             summary("shared-id"),
