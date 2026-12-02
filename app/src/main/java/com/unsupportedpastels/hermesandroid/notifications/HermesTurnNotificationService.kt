@@ -13,8 +13,16 @@ import androidx.core.app.NotificationCompat
 import com.unsupportedpastels.hermesandroid.MainActivity
 import com.unsupportedpastels.hermesandroid.R
 import com.unsupportedpastels.hermesandroid.app.DurableSessionId
+import com.unsupportedpastels.mercury.core.notifications.ConnectionAnchorTextPolicy
 import com.unsupportedpastels.mercury.core.notifications.NotificationInputKind
 import com.unsupportedpastels.mercury.core.notifications.NotificationTextPolicy
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 
 interface TurnNotificationController {
     fun turnStarted(sessionId: DurableSessionId, title: String, activeCount: Int)
@@ -66,6 +74,9 @@ internal class AndroidTurnNotificationController(
      * count publish from the foreground re-establishes the service.
      */
     private fun publishActiveCount(activeCount: Int) {
+        // The service renders from this registry; the intent below only wakes it
+        // when this process does not own a running service yet.
+        ConnectionAnchorRegistry.publishActiveCount(activeCount)
         val intent = serviceIntent(HermesTurnNotificationService.ACTION_COUNT)
             .putExtra(HermesTurnNotificationService.EXTRA_COUNT, activeCount)
         try {
@@ -156,11 +167,15 @@ internal object SessionNotificationPoster {
         manager.cancel(notificationId(sessionId.value, COMPLETE_KIND))
     }
 
-    internal fun ongoingNotification(context: Context, count: Int): Notification =
+    /**
+     * The single ongoing slot shared by running turns and the idle connection
+     * anchor. Text comes from the shared core policy so iOS can mirror it.
+     */
+    internal fun anchorNotification(context: Context, state: ConnectionAnchorState): Notification =
         NotificationCompat.Builder(context, CHANNEL_ACTIVE)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle(activeTurnTitle(count))
-            .setContentText("Mercury is keeping live responses connected")
+            .setContentTitle(ConnectionAnchorTextPolicy.title(state.activeCount, state.connected))
+            .setContentText(ConnectionAnchorTextPolicy.text(state.activeCount, state.connected, state.serverLabel))
             .setContentIntent(openAppIntent(context, null))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -213,12 +228,16 @@ internal object SessionNotificationPoster {
 }
 
 /**
- * Foreground-service anchor for the ongoing "Hermes is working" notification.
- * Per-session notifications are posted by [SessionNotificationPoster] without
- * going through this service.
+ * Foreground-service anchor for the single ongoing notification: running
+ * turns while the user is away, and the idle "connected / reconnecting"
+ * status that keeps this process (and its live socket) alive in the
+ * background. Per-session notifications are posted by
+ * [SessionNotificationPoster] without going through this service.
  */
 class HermesTurnNotificationService : Service() {
-    private var activeCount = 0
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var renderJob: Job? = null
+    private var inForeground = false
 
     override fun onCreate() {
         super.onCreate()
@@ -226,25 +245,67 @@ class HermesTurnNotificationService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_START, ACTION_COUNT -> updateActiveCount(intent.getIntExtra(EXTRA_COUNT, 0))
+        if (intent?.action == ACTION_STOP) {
+            stopAnchor()
+            return START_NOT_STICKY
         }
-        return START_NOT_STICKY
+        // A sticky restart arrives with a null intent and an empty registry;
+        // recover the device-local switch so the anchor keeps holding the
+        // process instead of silently disappearing after an OEM kill.
+        if (intent == null) {
+            ConnectionAnchorRegistry.publishEnabled(BackgroundConnectionPreference.get(this).current())
+        }
+        when (intent?.action) {
+            ACTION_START, ACTION_COUNT -> ConnectionAnchorRegistry.publishActiveCount(
+                intent?.getIntExtra(EXTRA_COUNT, 0) ?: 0,
+            )
+            ACTION_ANCHOR -> Unit
+        }
+        val state = ConnectionAnchorRegistry.states.value
+        if (!state.enabled && state.activeCount == 0) {
+            stopAnchor()
+            return START_NOT_STICKY
+        }
+        render(state)
+        observeStates()
+        return START_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder = Binder()
 
-    private fun updateActiveCount(count: Int) {
-        activeCount = count.coerceAtLeast(0)
-        if (activeCount == 0) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+    override fun onDestroy() {
+        renderJob?.cancel()
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    private fun observeStates() {
+        if (renderJob != null) return
+        renderJob = scope.launch {
+            ConnectionAnchorRegistry.states.collect { state -> render(state) }
+        }
+    }
+
+    private fun render(state: ConnectionAnchorState) {
+        if (!state.enabled && state.activeCount == 0) {
+            stopAnchor()
             return
         }
         startForeground(
             ONGOING_NOTIFICATION_ID,
-            SessionNotificationPoster.ongoingNotification(this, activeCount),
+            SessionNotificationPoster.anchorNotification(this, state),
         )
+        inForeground = true
+    }
+
+    private fun stopAnchor() {
+        renderJob?.cancel()
+        renderJob = null
+        if (inForeground) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            inForeground = false
+        }
+        stopSelf()
     }
 
     companion object {
@@ -253,6 +314,27 @@ class HermesTurnNotificationService : Service() {
         internal const val EXTRA_COUNT = "active_count"
         internal const val ACTION_START = "com.unsupportedpastels.hermesandroid.notifications.START"
         internal const val ACTION_COUNT = "com.unsupportedpastels.hermesandroid.notifications.COUNT"
+        internal const val ACTION_ANCHOR = "com.unsupportedpastels.hermesandroid.notifications.ANCHOR"
+        internal const val ACTION_STOP = "com.unsupportedpastels.hermesandroid.notifications.STOP"
+
+        /**
+         * Starts the anchor when the user has it enabled, or stops it when they
+         * have not. Safe to call from every foreground transition.
+         */
+        internal fun syncAnchor(context: Context, enabled: Boolean) {
+            ConnectionAnchorRegistry.publishEnabled(enabled)
+            val intent = Intent(context, HermesTurnNotificationService::class.java)
+                .setAction(if (enabled) ACTION_ANCHOR else ACTION_STOP)
+            try {
+                if (enabled) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (_: IllegalStateException) {
+                // Background start denied; the next foreground transition retries.
+            }
+        }
     }
 }
 

@@ -188,6 +188,8 @@ internal fun ServerSettingsScreen(
     },
     transcriptCachingEnabled: Boolean = false,
     onTranscriptCachingChanged: (Boolean) -> Unit = {},
+    backgroundConnectionEnabled: Boolean = false,
+    onBackgroundConnectionChanged: (Boolean) -> Unit = {},
     onClearOfflineCache: () -> Unit = {},
     onLoadManagementSettings: (String) -> Unit = {},
     onSetProfileDefaultModel: suspend (ModelSelection, Boolean) -> ModelSwitchResult = { _, _ ->
@@ -648,6 +650,20 @@ internal fun ServerSettingsScreen(
                         HorizontalDivider()
                         Text("Connection", style = MaterialTheme.typography.titleMedium)
                         Text("Hermes ${snapshot.serverVersion ?: "unknown"} · Authenticated")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Keep connected in background")
+                            Switch(
+                                checked = backgroundConnectionEnabled,
+                                onCheckedChange = onBackgroundConnectionChanged,
+                                modifier = Modifier.semantics {
+                                    contentDescription = "Keep connected in background"
+                                },
+                            )
+                        }
                         if (snapshot.profiles.isNotEmpty()) {
                             Text("Profile", style = MaterialTheme.typography.labelLarge)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

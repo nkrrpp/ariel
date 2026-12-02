@@ -39,8 +39,12 @@ import com.unsupportedpastels.hermesandroid.connection.ServerSettingsViewModel
 import com.unsupportedpastels.hermesandroid.connection.ServerOrigin
 import com.unsupportedpastels.hermesandroid.connection.launchBrowserAndAwaitReturn
 import com.unsupportedpastels.hermesandroid.connection.SlashCompletionState
+import com.unsupportedpastels.hermesandroid.gateway.ConnectionState
 import com.unsupportedpastels.hermesandroid.gateway.HermesGatewaySnapshot
 import com.unsupportedpastels.hermesandroid.gateway.UnsupportedBlockingKind
+import com.unsupportedpastels.hermesandroid.notifications.BackgroundConnectionPreference
+import com.unsupportedpastels.hermesandroid.notifications.ConnectionAnchorRegistry
+import com.unsupportedpastels.hermesandroid.notifications.HermesTurnNotificationService
 import com.unsupportedpastels.hermesandroid.notifications.NotificationNavigationInbox
 import com.unsupportedpastels.hermesandroid.notifications.SessionNotificationVisibilityRegistry
 import com.unsupportedpastels.hermesandroid.notifications.synchronizeVisibleSessionNotifications
@@ -88,6 +92,7 @@ class MainActivity : ComponentActivity() {
         RelayViewModel.ProductionFactory(applicationContext)
     }
     private val relayScanner by lazy { RelayCodeScanner(this) }
+    private val backgroundConnectionPreference by lazy { BackgroundConnectionPreference.get(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -116,6 +121,25 @@ class MainActivity : ComponentActivity() {
                 val relayState by relayViewModel.state.collectAsStateWithLifecycle()
                 val transcriptCachingEnabled by connectionViewModel.transcriptCachingEnabled
                     .collectAsStateWithLifecycle()
+                val backgroundConnectionEnabled by backgroundConnectionPreference.enabled
+                    .collectAsStateWithLifecycle()
+                // The anchor notification mirrors the live socket so the user can
+                // tell "connected but idle" from "reconnecting" without opening
+                // the app.
+                LaunchedEffect(snapshot.connectionState, snapshot.relayTargetLabel, snapshot.serverVersion) {
+                    ConnectionAnchorRegistry.publishConnection(
+                        connected = snapshot.connectionState == ConnectionState.Connected,
+                        serverLabel = snapshot.relayTargetLabel
+                            ?: snapshot.serverVersion?.let { version -> "Hermes $version" },
+                    )
+                }
+                // Hold the process only for a signed-in server: an anchor started
+                // during first-run setup would sit on "Reconnecting" forever.
+                val anchorWanted = backgroundConnectionEnabled &&
+                    snapshot.authenticationState != com.unsupportedpastels.hermesandroid.gateway.AuthenticationState.Unknown
+                LaunchedEffect(anchorWanted) {
+                    HermesTurnNotificationService.syncAnchor(this@MainActivity, anchorWanted)
+                }
                 val notificationRequest by NotificationNavigationInbox.requests.collectAsStateWithLifecycle()
                 val sharePayload by incomingShare.collectAsStateWithLifecycle()
                 val hasSensitivePrompt = snapshot.chatSessions.values.any { chat ->
@@ -160,6 +184,10 @@ class MainActivity : ComponentActivity() {
                     transcriptCachingEnabled = transcriptCachingEnabled,
                     onTranscriptCachingChanged = { enabled ->
                         connectionViewModel.setTranscriptCachingEnabled(enabled)
+                    },
+                    backgroundConnectionEnabled = backgroundConnectionEnabled,
+                    onBackgroundConnectionChanged = { enabled ->
+                        backgroundConnectionPreference.setEnabled(enabled)
                     },
                     onClearOfflineCache = { connectionViewModel.clearOfflineCache() },
                     sharePayload = sharePayload,
@@ -250,6 +278,16 @@ class MainActivity : ComponentActivity() {
         SessionNotificationVisibilityRegistry.publishAppForeground(false)
         super.onStop()
     }
+
+    override fun onDestroy() {
+        // Leaving the app releases the view-model that owns the socket, so the
+        // anchor has nothing left to hold. The setting itself stays on for the
+        // next launch.
+        if (isFinishing) {
+            HermesTurnNotificationService.syncAnchor(this, false)
+        }
+        super.onDestroy()
+    }
 }
 
 @Composable
@@ -290,6 +328,8 @@ internal fun HermesAppHost(
     onRelayRetry: () -> Unit = {},
     transcriptCachingEnabled: Boolean = false,
     onTranscriptCachingChanged: (Boolean) -> Unit = {},
+    backgroundConnectionEnabled: Boolean = false,
+    onBackgroundConnectionChanged: (Boolean) -> Unit = {},
     onClearOfflineCache: () -> Unit = {},
     sharePayload: SharePayload? = null,
     onSharePayloadConsumed: () -> Unit = {},
@@ -465,6 +505,8 @@ internal fun HermesAppHost(
         onRelayRetry = onRelayRetry,
         transcriptCachingEnabled = transcriptCachingEnabled,
         onTranscriptCachingChanged = onTranscriptCachingChanged,
+        backgroundConnectionEnabled = backgroundConnectionEnabled,
+        onBackgroundConnectionChanged = onBackgroundConnectionChanged,
         onClearOfflineCache = onClearOfflineCache,
         onSaveServerOrigin = { origin ->
             connectionViewModel?.leaveRelayMode()
