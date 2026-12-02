@@ -2353,7 +2353,7 @@ class HermesConnectionViewModel(
                         val selection = if (
                             !chat.provider.isNullOrBlank() && !chat.model.isNullOrBlank()
                         ) {
-                            ModelSelection(chat.provider, chat.model)
+                            ModelSelection(chat.provider!!, chat.model!!)
                         } else {
                             null
                         }
@@ -5546,7 +5546,7 @@ class HermesConnectionViewModel(
                 if (!isCurrentModelPicker(requestGeneration, durableSessionId)) return@launch
                 val chat = mutableSnapshots.value.chatSessions[durableSessionId]
                 val chatSelection = if (chat?.provider != null && chat.model != null) {
-                    ModelSelection(chat.provider, chat.model)
+                    ModelSelection(chat.provider!!, chat.model!!)
                 } else {
                     options.current
                 }

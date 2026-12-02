@@ -40,7 +40,7 @@ data class BuildBoard(val runs: List<BuildRun> = emptyList(), val updatedAtEpoch
     val hasActive: Boolean get() = active.isNotEmpty()
 }
 
-internal fun parseBuildBoard(text: String): BuildBoard {
+fun parseBuildBoard(text: String): BuildBoard {
     val root = runCatching { Json.parseToJsonElement(text) as? JsonObject }.getOrNull()
         ?: return BuildBoard()
     val runs = (root["runs"] as? JsonArray).orEmpty().mapNotNull { element ->

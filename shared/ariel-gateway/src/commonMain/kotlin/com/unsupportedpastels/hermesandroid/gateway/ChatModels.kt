@@ -259,7 +259,7 @@ data class CurrentModelInfo(
     val capabilities: ModelCapabilities,
 )
 
-internal fun parseExplicitModelCapabilities(element: kotlinx.serialization.json.JsonElement?): ModelCapabilities {
+fun parseExplicitModelCapabilities(element: kotlinx.serialization.json.JsonElement?): ModelCapabilities {
     val objectValue = element as? JsonObject ?: return ModelCapabilities()
     fun booleanField(name: String): Boolean? =
         (objectValue[name] as? JsonPrimitive)
@@ -271,7 +271,7 @@ internal fun parseExplicitModelCapabilities(element: kotlinx.serialization.json.
     )
 }
 
-internal fun parseModelCapabilities(element: kotlinx.serialization.json.JsonElement?): Map<String, ModelCapabilities> {
+fun parseModelCapabilities(element: kotlinx.serialization.json.JsonElement?): Map<String, ModelCapabilities> {
     val objectValue = element as? JsonObject ?: return emptyMap()
     return objectValue.entries.asSequence()
         .take(MAX_MODELS_PER_PROVIDER)
