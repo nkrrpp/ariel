@@ -117,7 +117,7 @@ internal fun SystemSettingsSection(
             SystemRow(stringResource(R.string.system_last_failure), failure)
         }
         if (snapshot.relayTargetLabel != null) {
-            SystemRow(stringResource(R.string.system_relay), snapshot.relayTargetLabel)
+            SystemRow(stringResource(R.string.system_relay), snapshot.relayTargetLabel!!)
         }
         if (snapshot.connectionTransitions.isNotEmpty()) {
             val dayAgo = System.currentTimeMillis() - 24L * 60L * 60L * 1_000L

@@ -100,7 +100,7 @@ object SessionProgressPolicy {
         // in-progress todo, then a running tool. isSending alone names nothing.
         val currentStep = when {
             blocked.isNotEmpty() -> "Needs you"
-            runState.status != null -> runState.status.text.take(MAX_STEP_CHARS)
+            runState.status != null -> runState.status!!.text.take(MAX_STEP_CHARS)
             inProgressTodos.isNotEmpty() -> inProgressTodos.first().label.take(MAX_STEP_CHARS)
             runningToolStep != null -> runningToolStep.take(MAX_STEP_CHARS)
             else -> null
