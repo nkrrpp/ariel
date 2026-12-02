@@ -39,6 +39,7 @@ import com.unsupportedpastels.hermesandroid.connection.ServerSettingsViewModel
 import com.unsupportedpastels.hermesandroid.connection.ServerOrigin
 import com.unsupportedpastels.hermesandroid.connection.launchBrowserAndAwaitReturn
 import com.unsupportedpastels.hermesandroid.connection.SlashCompletionState
+import com.unsupportedpastels.hermesandroid.gateway.BuildBoard
 import com.unsupportedpastels.hermesandroid.gateway.HermesGatewaySnapshot
 import com.unsupportedpastels.hermesandroid.gateway.UnsupportedBlockingKind
 import com.unsupportedpastels.hermesandroid.notifications.NotificationNavigationInbox
@@ -123,7 +124,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             HermesAndroidTheme {
                 val snapshot by connectionViewModel.snapshots.collectAsStateWithLifecycle()
-                val buildBoard by connectionViewModel.buildBoard.collectAsStateWithLifecycle()
                 NotificationPermissionEffect(snapshot) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         val preferences = getSharedPreferences("notification_permission", MODE_PRIVATE)
@@ -405,6 +405,10 @@ internal fun HermesAppHost(
         ?: remember { MutableStateFlow<ProjectDockState?>(null) }
     val persistedProjectDockState by persistedProjectDockStateFlow.collectAsStateWithLifecycle()
 
+    // The build watch board is host-global; the screen just mirrors whatever the host publishes.
+    val buildBoardFlow = connectionViewModel?.buildBoard ?: remember { MutableStateFlow(BuildBoard()) }
+    val buildBoard by buildBoardFlow.collectAsStateWithLifecycle()
+
     val voiceCapabilitiesFlow = connectionViewModel?.voiceCapabilities
         ?: remember { MutableStateFlow(VoiceCapabilities.NONE) }
     val voiceCapabilities by voiceCapabilitiesFlow.collectAsStateWithLifecycle()
@@ -465,7 +469,7 @@ internal fun HermesAppHost(
     HermesApp(
         snapshot = snapshot,
         buildBoard = buildBoard,
-        onRefreshBuilds = { connectionViewModel.refreshBuildBoard() },
+        onRefreshBuilds = { connectionViewModel?.refreshBuildBoard() },
         sharePayload = sharePayload,
         onSharePayloadConsumed = onSharePayloadConsumed,
         requestedSessionId = requestedSessionId,

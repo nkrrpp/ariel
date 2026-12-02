@@ -135,7 +135,7 @@ internal fun SessionActivitySheet(
             }
             if (builds.isNotEmpty()) {
                 item { ProgressSectionLabel("Builds") }
-                items(builds, key = { "${'$'}{it.repo}#${'$'}{it.runId}" }) { run -> BuildRow(run) }
+                items(builds, key = { run -> "${run.repo}#${run.runId}" }) { run -> BuildRow(run) }
             }
             if (summary.blocked.isNotEmpty()) {
                 item { ProgressSectionLabel("Needs you") }
@@ -349,11 +349,11 @@ private fun BuildRow(run: BuildRun) {
         modifier = Modifier
             .fillMaxWidth()
             .semantics {
-                contentDescription = buildString {
-                    append(run.repo)
-                    run.workflow?.let { append(", ${'$'}it") }
-                    append(", ${'$'}{run.conclusion ?: run.status ?: "unknown"}")
-                }
+                contentDescription = listOfNotNull(
+                    run.repo,
+                    run.workflow,
+                    run.conclusion ?: run.status ?: "unknown",
+                ).joinToString(", ")
             },
     ) {
         Row(
