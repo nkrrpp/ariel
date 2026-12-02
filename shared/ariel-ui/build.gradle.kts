@@ -39,5 +39,12 @@ kotlin {
     commonTest.dependencies {
       implementation(libs.kotlin.test)
     }
+    // 데스크톱에서도 같은 화면이 실제로 그려지는지 확인한다 (폰 로보렉트릭 테스트의 대응물).
+    val desktopTest by getting {
+      dependencies {
+        implementation(compose.uiTest)
+        implementation(compose.desktop.currentOs)
+      }
+    }
   }
 }
