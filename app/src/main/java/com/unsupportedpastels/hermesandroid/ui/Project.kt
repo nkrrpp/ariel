@@ -5,7 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 
-internal val SessionStatusPulseAlpha = SemanticsPropertyKey<Float>("SessionStatusPulseAlpha")
+internal val SessionStatusPulseAlpha = com.unsupportedpastels.ariel.ui.SessionStatusPulseAlpha
 internal var SemanticsPropertyReceiver.sessionStatusPulseAlpha by SessionStatusPulseAlpha
 
 internal const val SESSION_STATUS_PULSE_MILLIS =

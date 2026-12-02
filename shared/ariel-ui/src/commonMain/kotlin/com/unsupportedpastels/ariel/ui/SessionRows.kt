@@ -24,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -35,6 +37,12 @@ import com.unsupportedpastels.ariel.ui.model.validProjectWorkspacePath
 
 /** Pulse period for the running indicator; the phone's instrumentation test asserts this value. */
 public const val SESSION_STATUS_PULSE_MILLIS: Int = 900
+
+/** Current pulse alpha, published on the dot so tests can watch the animation. */
+public val SessionStatusPulseAlpha: SemanticsPropertyKey<Float> =
+    SemanticsPropertyKey("SessionStatusPulseAlpha")
+
+public var SemanticsPropertyReceiver.sessionStatusPulseAlpha by SessionStatusPulseAlpha
 
 /**
  * Everything one session row needs, already resolved to strings. The same state is built
@@ -91,7 +99,7 @@ public fun sessionRowState(
     ).joinToString(" · ")
     return SessionRowState(
         key = session.id.value,
-        ownerLabel = session.profile ?: ownerLabel,
+        ownerLabel = ownerLabel,
         title = session.title,
         preview = session.preview?.trim()?.takeIf(String::isNotEmpty),
         metadata = metadata.ifEmpty { null },
@@ -250,6 +258,9 @@ private fun PulsingSessionStatusIndicator(
             .size(size)
             .alpha(alpha)
             .background(color, CircleShape)
-            .semantics { this.contentDescription = contentDescription },
+            .semantics {
+                this.contentDescription = contentDescription
+                sessionStatusPulseAlpha = alpha
+            },
     )
 }
