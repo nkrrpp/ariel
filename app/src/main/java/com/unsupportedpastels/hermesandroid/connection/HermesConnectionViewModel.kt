@@ -4261,10 +4261,8 @@ class HermesConnectionViewModel(
             var promptStaged = false
             var stagingFailed = false
             var accepted = false
-            // The bubble is painted before the first host round trip. Minting a WS ticket,
-            // resuming the runtime and (on a machine that dozed) waiting for the wake can take
-            // tens of seconds; the composer used to look dead until the ack arrived even though
-            // the text was already accepted locally. Attachment staging then happens under it.
+            // Declared here so the failure path can pull the bubble back down; it is painted
+            // after the session is live (see below), never before.
             val optimisticMessages = listOf(
                 ChatMessage(ChatMessageRole.User, text),
                 ChatMessage(ChatMessageRole.Assistant, "", isStreaming = true),
@@ -4283,23 +4281,6 @@ class HermesConnectionViewModel(
             }
             var promptSubmitted = false
             try {
-                updateChat(durableSessionId) { current ->
-                    current.copy(
-                        messages = current.messages + optimisticMessages,
-                        isLoading = false,
-                        isSending = true,
-                        error = null,
-                        notice = null,
-                        billingNotice = null,
-                    )
-                }
-                promptStaged = true
-                yield()
-                currentCoroutineContext().ensureActive()
-                if (!isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration)) {
-                    dropOptimisticBubble()
-                    return@launch
-                }
                 val accessToken = if (activeRelayTarget != null) {
                     ""
                 } else {
@@ -4335,7 +4316,20 @@ class HermesConnectionViewModel(
                 currentCoroutineContext().ensureActive()
                 if (!isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration)) return@launch
                 updateChat(durableSessionId) { it.copy(connectionPhase = ChatConnectionPhase.Submitting) }
-                // Attachment bytes are uploaded under the bubble already painted above.
+                // The optimistic bubble goes up BEFORE attachment bytes are uploaded: staging costs
+                // one host round trip per file and the composer looked dead until it returned.
+                updateChat(durableSessionId) { current ->
+                    current.copy(
+                        messages = current.messages + optimisticMessages,
+                        isLoading = false,
+                        isSending = true,
+                        error = null,
+                        notice = null,
+                        billingNotice = null,
+                    )
+                }
+                promptStaged = true
+                yield()
                 currentCoroutineContext().ensureActive()
                 if (!isCurrentChatOperation(durableSessionId, origin, originGeneration, operationGeneration)) return@launch
                 var submittedText = text

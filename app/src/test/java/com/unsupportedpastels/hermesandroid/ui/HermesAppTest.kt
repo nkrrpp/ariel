@@ -1739,20 +1739,12 @@ class HermesAppTest {
             }
         }
 
-        val transcriptTop = composeRule.onNodeWithText(transcriptText)
-            .fetchSemanticsNode()
-            .boundsInRoot
-            .top
-        val completedSummaryTop = composeRule.onNodeWithContentDescription("Activity, 1 step, collapsed")
-            .fetchSemanticsNode()
-            .boundsInRoot
-            .top
-
-        assertTrue(transcriptTop < completedSummaryTop)
-        composeRule.onNodeWithContentDescription("Activity, 1 step, collapsed")
-            .assert(hasAnyAncestor(hasTestTag("Session timeline")))
+        // Intermediate-step collapse rows are gone: the transcript shows the answer, and the
+        // completed tool row is never re-summarised under it.
+        composeRule.onNodeWithText(transcriptText).assertIsDisplayed()
+        composeRule.onAllNodesWithContentDescription("Activity, 1 step, collapsed").assertCountEquals(0)
+        composeRule.onAllNodesWithText("read_file").assertCountEquals(0)
     }
-
     @Test
     fun completedToolsReturnCollapsedAfterStateRestoration() {
         val sessionId = sessions.first().id
