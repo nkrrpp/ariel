@@ -33,3 +33,4 @@ rootProject.name = "mercury"
 include(":app")
 include(":shared:ariel-core")
 include(":shared:ariel-ui")
+include(":desktopApp")

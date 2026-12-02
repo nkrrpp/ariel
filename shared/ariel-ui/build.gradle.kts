@@ -31,8 +31,8 @@ kotlin {
       implementation(project(":shared:ariel-core"))
       implementation(compose.runtime)
       implementation(compose.foundation)
-      implementation(compose.material3)
       implementation(compose.ui)
+      implementation(libs.compose.material3.jb)
     }
     commonTest.dependencies {
       implementation(libs.kotlin.test)
