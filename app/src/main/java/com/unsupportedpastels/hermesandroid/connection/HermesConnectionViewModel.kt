@@ -228,6 +228,12 @@ class HermesConnectionViewModel(
     /** Composer send semantics; null keeps the fork's legacy "always queue" behaviour. */
     private val composerSendPreferences:
         com.unsupportedpastels.hermesandroid.ui.ComposerSendPreferencesRepository? = null,
+    /**
+     * Socket housekeeping against a real host: the keep-alive `ping` that holds a scale-to-zero
+     * instance awake and the once-per-10-minutes plan read behind the header glyph. Off by default
+     * so unit tests keep seeing exactly the RPCs they script; the production factory turns it on.
+     */
+    private val liveHostMaintenance: Boolean = false,
 ) : ViewModel() {
     // Serializes downloads targeting the same origin/path cache entry, so two
     // concurrent players of the same path never race on the shared `.part` file.
@@ -6226,10 +6232,12 @@ class HermesConnectionViewModel(
     ) {
         val controller = sessionControllerRegistry.controller(durableSessionId) ?: return
         if (controller.session !== session || controller.eventJob?.isActive == true) return
-        if (controller.keepAliveJob?.isActive != true) {
-            controller.keepAliveJob = startSessionKeepAlive(session)
+        if (liveHostMaintenance) {
+            if (controller.keepAliveJob?.isActive != true) {
+                controller.keepAliveJob = startSessionKeepAlive(session)
+            }
+            refreshAccountUsageInBackground(durableSessionId)
         }
-        refreshAccountUsageInBackground(durableSessionId)
         session.relayLeaseSnapshot?.let { snapshot ->
             updateChat(durableSessionId) { current ->
                 current.copy(backgroundTasks = current.backgroundTasks.recoverRelayTasks(
@@ -8321,6 +8329,7 @@ class HermesConnectionViewModel(
                 videoCache = ManagedVideoCache(File(context.cacheDir, "managed-video")),
                 composerSendPreferences =
                     com.unsupportedpastels.hermesandroid.ui.DataStoreComposerSendPreferencesRepository(context),
+                liveHostMaintenance = true,
             ) as T
         }
     }
