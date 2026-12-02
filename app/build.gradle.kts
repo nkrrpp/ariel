@@ -86,6 +86,11 @@ android {
             // Robolectric downloads SDKs independently of Gradle repositories.
             // Its default repo1 endpoint can return HTTP 403 on hosted CI runners.
             it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+            // A bare "AssertionError at File:line" is not diagnosable from a CI log: print the
+            // message and stack so a red run says which expectation broke.
+            it.testLogging.events("failed")
+            it.testLogging.exceptionFormat =
+                org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         }
     }
 
