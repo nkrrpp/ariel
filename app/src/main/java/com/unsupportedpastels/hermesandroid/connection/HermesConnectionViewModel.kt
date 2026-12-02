@@ -4279,7 +4279,6 @@ class HermesConnectionViewModel(
                     }
                 }
             }
-            var promptSubmitted = false
             try {
                 val accessToken = if (activeRelayTarget != null) {
                     ""
@@ -4361,7 +4360,6 @@ class HermesConnectionViewModel(
                 if (liveControllers[durableSessionId]?.session !== session) {
                     throw HermesChatTransportException("Connection closed before submission")
                 }
-                promptSubmitted = true
                 if (activeRelayTarget != null) {
                     // Host SessionLease accepts params.submission_id (1..128 chars).
                     // IDs are lease-local; never retry an ambiguously accepted prompt.
@@ -4522,11 +4520,6 @@ class HermesConnectionViewModel(
                 ) {
                     updateChat(durableSessionId) { it.copy(connectionPhase = ChatConnectionPhase.Idle) }
                     if (!accepted) {
-                        // A failed send must not leave the composer spinning or an empty streaming
-                        // placeholder behind. A prompt that never left leaves no bubble either;
-                        // an ambiguous one keeps its text (it may have landed) but stops streaming.
-                        if (!promptSubmitted) dropOptimisticBubble()
-                        clearSendingState(durableSessionId)
                         // No turn was created, so the speculative reset has to give the
                         // recovered progress back unless newer evidence arrived since.
                         restoreUnstartedTurnProgress()
