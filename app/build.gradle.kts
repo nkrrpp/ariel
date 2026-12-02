@@ -124,6 +124,8 @@ kotlin {
 dependencies {
   // Shared KMP contract core (see AGENTS.md, cross-platform rule)
   implementation(project(":shared:ariel-core"))
+  // Shared Compose screens — the very same composables the desktop shell renders.
+  implementation(project(":shared:ariel-ui"))
 
   val composeBom = platform(libs.androidx.compose.bom)
   implementation(composeBom)
