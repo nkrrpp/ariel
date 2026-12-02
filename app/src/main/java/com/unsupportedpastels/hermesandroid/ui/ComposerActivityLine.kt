@@ -59,11 +59,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.unsupportedpastels.hermesandroid.theme.LocalHermesSemanticColors
-import com.unsupportedpastels.mercury.core.activity.ActivityLineHold
-import com.unsupportedpastels.mercury.core.activity.ActivityLineHoldState
-import com.unsupportedpastels.mercury.core.activity.ActivityLineKind
-import com.unsupportedpastels.mercury.core.activity.ActivityLinePolicy
-import com.unsupportedpastels.mercury.core.activity.ActivityLineState
+import com.unsupportedpastels.ariel.core.activity.ActivityLineHold
+import com.unsupportedpastels.ariel.core.activity.ActivityLineHoldState
+import com.unsupportedpastels.ariel.core.activity.ActivityLineKind
+import com.unsupportedpastels.ariel.core.activity.ActivityLinePolicy
+import com.unsupportedpastels.ariel.core.activity.ActivityLineState
 import kotlinx.coroutines.delay
 
 /** Animator preference is read once; lifecycle changes stop decorative work. */

@@ -6,9 +6,9 @@ import com.unsupportedpastels.hermesandroid.gateway.ChatSessionSnapshot
 import com.unsupportedpastels.hermesandroid.gateway.HermesChatEvent
 import com.unsupportedpastels.hermesandroid.gateway.TranscriptPresentation
 import com.unsupportedpastels.hermesandroid.gateway.toSharedEvent
-import com.unsupportedpastels.mercury.core.transcript.TranscriptEngine
-import com.unsupportedpastels.mercury.core.transcript.TranscriptRow
-import com.unsupportedpastels.mercury.core.transcript.TranscriptSnapshot
+import com.unsupportedpastels.ariel.core.transcript.TranscriptEngine
+import com.unsupportedpastels.ariel.core.transcript.TranscriptRow
+import com.unsupportedpastels.ariel.core.transcript.TranscriptSnapshot
 import java.util.IdentityHashMap
 
 /**

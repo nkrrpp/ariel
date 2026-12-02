@@ -37,8 +37,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.unsupportedpastels.hermesandroid.relay.RelayPairingPhase
 import com.unsupportedpastels.hermesandroid.relay.RelayUiState
-import com.unsupportedpastels.mercury.core.relay.RelayPairedTarget
-import com.unsupportedpastels.mercury.core.relay.RelayTargetStatus
+import com.unsupportedpastels.ariel.core.relay.RelayPairedTarget
+import com.unsupportedpastels.ariel.core.relay.RelayTargetStatus
 
 @Composable
 internal fun RelayConnectPanel(
@@ -63,7 +63,7 @@ internal fun RelayConnectPanel(
         ) {
         if (canStartPairing) {
             Text(
-                "Pair end-to-end with the Mercury Relay running beside your Hermes host.",
+                "Pair end-to-end with the Relay running beside your Hermes host.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

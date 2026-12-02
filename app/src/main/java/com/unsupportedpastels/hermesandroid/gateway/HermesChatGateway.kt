@@ -11,11 +11,11 @@ import com.unsupportedpastels.hermesandroid.app.ProcessRow
 import com.unsupportedpastels.hermesandroid.app.MAX_PROCESS_ROWS
 import com.unsupportedpastels.hermesandroid.app.validProjectWorkspacePath
 import com.unsupportedpastels.hermesandroid.connection.ServerOrigin
-import com.unsupportedpastels.mercury.core.files.RelayFoldersContract
-import com.unsupportedpastels.mercury.core.profiles.ProfileCatalogPolicy
-import com.unsupportedpastels.mercury.core.sessions.SessionPresencePolicy
-import com.unsupportedpastels.mercury.core.rpc.RpcResultDecoder
-import com.unsupportedpastels.mercury.core.transcript.ChatEventDecoder
+import com.unsupportedpastels.ariel.core.files.RelayFoldersContract
+import com.unsupportedpastels.ariel.core.profiles.ProfileCatalogPolicy
+import com.unsupportedpastels.ariel.core.sessions.SessionPresencePolicy
+import com.unsupportedpastels.ariel.core.rpc.RpcResultDecoder
+import com.unsupportedpastels.ariel.core.transcript.ChatEventDecoder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -928,7 +928,7 @@ class HermesChatConnection internal constructor(
         }
         val shared = ChatEventDecoder.decode(type, sessionId, payloadElement.toString()) ?: return
         val payload = payloadElement as? JsonObject
-        val todos = if (shared is com.unsupportedpastels.mercury.core.transcript.ChatEvent.ToolComplete) {
+        val todos = if (shared is com.unsupportedpastels.ariel.core.transcript.ChatEvent.ToolComplete) {
             payload?.boundedTodoItems()
         } else {
             null
@@ -937,7 +937,7 @@ class HermesChatConnection internal constructor(
         val historical = params.booleanValue("relay_replay") == true
         val event = when (decodedEvent) {
             is HermesChatEvent.ToolComplete -> decodedEvent.copy(
-                progressSnapshot = payload?.let(com.unsupportedpastels.mercury.core.progress.DurableProgressParser::liveSnapshot),
+                progressSnapshot = payload?.let(com.unsupportedpastels.ariel.core.progress.DurableProgressParser::liveSnapshot),
                 historical = historical,
             )
             is HermesChatEvent.ToolStart -> decodedEvent.copy(historical = historical)

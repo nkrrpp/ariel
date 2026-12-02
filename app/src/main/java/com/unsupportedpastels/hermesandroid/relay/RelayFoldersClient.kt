@@ -4,7 +4,7 @@ import com.unsupportedpastels.hermesandroid.gateway.HermesChatMethodNotFoundExce
 import com.unsupportedpastels.hermesandroid.gateway.HermesChatProtocolException
 import com.unsupportedpastels.hermesandroid.gateway.HostDirectoryEntry
 import com.unsupportedpastels.hermesandroid.gateway.HostDirectoryListing
-import com.unsupportedpastels.mercury.core.files.RelayFoldersContract
+import com.unsupportedpastels.ariel.core.files.RelayFoldersContract
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive

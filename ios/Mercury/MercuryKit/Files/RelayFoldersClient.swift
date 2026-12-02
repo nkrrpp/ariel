@@ -1,5 +1,5 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 /// Folder operations are Mercury-owned, capability-gated RPCs, never private
 /// Hermes routes or a fallback to a saved direct-mode origin.

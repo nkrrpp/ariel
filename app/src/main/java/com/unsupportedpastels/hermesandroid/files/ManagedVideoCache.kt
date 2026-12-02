@@ -1,6 +1,6 @@
 package com.unsupportedpastels.hermesandroid.files
 
-import com.unsupportedpastels.mercury.core.artifacts.ManagedVideoPolicy
+import com.unsupportedpastels.ariel.core.artifacts.ManagedVideoPolicy
 
 import com.unsupportedpastels.hermesandroid.connection.ServerOrigin
 import java.io.File

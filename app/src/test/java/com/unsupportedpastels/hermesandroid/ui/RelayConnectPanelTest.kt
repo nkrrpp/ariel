@@ -12,9 +12,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.unsupportedpastels.hermesandroid.relay.RelayPairingPhase
 import com.unsupportedpastels.hermesandroid.relay.RelayUiState
-import com.unsupportedpastels.mercury.core.relay.RelayBase64
-import com.unsupportedpastels.mercury.core.relay.RelayPairedTarget
-import com.unsupportedpastels.mercury.core.relay.RelayTargetStatus
+import com.unsupportedpastels.ariel.core.relay.RelayBase64
+import com.unsupportedpastels.ariel.core.relay.RelayPairedTarget
+import com.unsupportedpastels.ariel.core.relay.RelayTargetStatus
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

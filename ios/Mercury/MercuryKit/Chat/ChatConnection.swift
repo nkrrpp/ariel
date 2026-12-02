@@ -1,5 +1,5 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 // MARK: - Chat connection state machine
 //
@@ -674,7 +674,7 @@ final class ChatConnection: @unchecked Sendable {
     }
 
     /// Sends one correlated JSON-RPC request without the direct-mode
-    /// operations allowlist, for the Mercury Relay v1 method set
+    /// operations allowlist, for the Relay v1 method set
     /// (`gateway.ping`, `session.*`, `prompt.submit`, …) and the `relay.*`
     /// in-process reads the host intercepts at the lease layer. The relay
     /// method policy is the authority over what is permitted on the wire.
@@ -929,7 +929,7 @@ final class ChatConnection: @unchecked Sendable {
                 return
             }
             if method == "relay.folders.list" || method == "relay.folders.create",
-               let safeMessage = MercuryCore.RelayFoldersContract.shared.safeErrorMessage(
+               let safeMessage = ArielCore.RelayFoldersContract.shared.safeErrorMessage(
                    reason: errorObject["message"] as? String
                ) {
                 continuation.finish(throwing: RelayFoldersError.hostRejected(safeMessage))
@@ -983,7 +983,7 @@ final class ChatConnection: @unchecked Sendable {
               let payload = params["payload"] as? [String: Any],
               let data = try? JSONSerialization.data(withJSONObject: payload),
               let payloadJSON = String(data: data, encoding: .utf8),
-              let shared = MercuryCore.ChatEventDecoder.shared.decode(
+              let shared = ArielCore.ChatEventDecoder.shared.decode(
                 type: type,
                 sessionId: sessionID,
                 payloadJson: payloadJSON
@@ -998,7 +998,7 @@ final class ChatConnection: @unchecked Sendable {
             event = .toolStart(sessionID: session, toolID: id, name: name, context: context, historical: historical)
         case .toolComplete(let session, let id, let name, let summary, _, _):
             event = .toolComplete(sessionID: session, toolID: id, name: name, summary: summary,
-                progressSnapshot: MercuryCore.DurableProgressBridge.shared.liveSnapshotJson(payloadJson: payloadJSON),
+                progressSnapshot: ArielCore.DurableProgressBridge.shared.liveSnapshotJson(payloadJson: payloadJSON),
                 historical: historical)
         default:
             event = decodedEvent
@@ -1045,7 +1045,7 @@ final class ChatConnection: @unchecked Sendable {
 
     // MARK: - Result parsing (shared decoder)
     //
-    // Result decoding is a shared decision (`MercuryCore.RpcResultDecoder`).
+    // Result decoding is a shared decision (`ArielCore.RpcResultDecoder`).
     // The dictionary the transport produced is re-serialised once and handed
     // to the core; these functions only map its typed result onto Swift models.
 
@@ -1060,7 +1060,7 @@ final class ChatConnection: @unchecked Sendable {
 
     /// A Kotlin `RpcResultException` arrives as NSError; keep its safe message.
     private func sharedProtocolError(_ error: Error) -> Error {
-        if let kotlin = (error as NSError).userInfo["KotlinException"] as? MercuryCore.RpcResultException {
+        if let kotlin = (error as NSError).userInfo["KotlinException"] as? ArielCore.RpcResultException {
             return ChatError.protocolError(kotlin.message ?? "Hermes response was incomplete")
         }
         return error
@@ -1068,7 +1068,7 @@ final class ChatConnection: @unchecked Sendable {
 
     private func parseModelOptions(_ result: [String: Any]) -> ModelOptions {
         guard let json = try? resultJSON(result) else { return ModelOptions(current: nil, providers: []) }
-        let decoded = MercuryCore.RpcResultDecoder.shared.modelOptions(resultJson: json)
+        let decoded = ArielCore.RpcResultDecoder.shared.modelOptions(resultJson: json)
         return ModelOptions(
             current: decoded.current.map { ModelSelection(provider: $0.provider, model: $0.model) },
             providers: decoded.providers.map { provider in
@@ -1101,7 +1101,7 @@ final class ChatConnection: @unchecked Sendable {
         }
     }
 
-    private func sessionUsage(_ decoded: MercuryCore.SessionUsageResult) -> SessionUsage {
+    private func sessionUsage(_ decoded: ArielCore.SessionUsageResult) -> SessionUsage {
         SessionUsage(
             inputTokens: decoded.inputTokens?.int64Value,
             outputTokens: decoded.outputTokens?.int64Value,
@@ -1118,14 +1118,14 @@ final class ChatConnection: @unchecked Sendable {
     private func parseSessionUsage(_ result: [String: Any]) -> SessionUsage {
         // An unserialisable result decodes like an empty object.
         let json = (try? resultJSON(result)) ?? "{}"
-        return sessionUsage(MercuryCore.RpcResultDecoder.shared.sessionUsage(resultJson: json))
+        return sessionUsage(ArielCore.RpcResultDecoder.shared.sessionUsage(resultJson: json))
     }
 
     private func parseContextBreakdown(_ result: [String: Any]) -> SessionContextBreakdown {
         guard let json = try? resultJSON(result) else {
             return SessionContextBreakdown(categories: [], usedTokens: nil, maxTokens: nil, percent: nil)
         }
-        let decoded = MercuryCore.RpcResultDecoder.shared.contextBreakdown(resultJson: json)
+        let decoded = ArielCore.RpcResultDecoder.shared.contextBreakdown(resultJson: json)
         return SessionContextBreakdown(
             categories: decoded.categories.map {
                 ContextBreakdownCategory(name: $0.name, tokens: $0.tokens?.int64Value, percent: $0.percent?.doubleValue)
@@ -1146,7 +1146,7 @@ final class ChatConnection: @unchecked Sendable {
         guard let json = try? resultJSON(result) else {
             return SessionCompressResult(status: nil, aborted: false, messages: [], usage: nil)
         }
-        let decoded = MercuryCore.RpcResultDecoder.shared.compress(resultJson: json)
+        let decoded = ArielCore.RpcResultDecoder.shared.compress(resultJson: json)
         return SessionCompressResult(
             status: decoded.status,
             aborted: decoded.aborted,
@@ -1157,7 +1157,7 @@ final class ChatConnection: @unchecked Sendable {
 
     private func parseBranchResult(_ result: [String: Any]) throws -> SessionBranchResult {
         do {
-            let decoded = try MercuryCore.RpcResultDecoder.shared.branch(resultJson: resultJSON(result))
+            let decoded = try ArielCore.RpcResultDecoder.shared.branch(resultJson: resultJSON(result))
             return SessionBranchResult(
                 runtimeSessionID: decoded.runtimeSessionId,
                 durableSessionID: decoded.durableSessionId,
@@ -1171,7 +1171,7 @@ final class ChatConnection: @unchecked Sendable {
 
     private func parseSlashCompletion(_ result: [String: Any], inputLength: Int) throws -> SlashCompletionResult {
         do {
-            let decoded = try MercuryCore.RpcResultDecoder.shared.slashCompletion(
+            let decoded = try ArielCore.RpcResultDecoder.shared.slashCompletion(
                 resultJson: resultJSON(result), inputLength: Int32(inputLength)
             )
             return SlashCompletionResult(
@@ -1185,7 +1185,7 @@ final class ChatConnection: @unchecked Sendable {
 
     private func parseResumeResult(_ result: [String: Any], requestedDurableSessionID: String) throws -> ResumedChatSession {
         do {
-            let decoded = try MercuryCore.RpcResultDecoder.shared.resume(
+            let decoded = try ArielCore.RpcResultDecoder.shared.resume(
                 resultJson: resultJSON(result), requestedDurableSessionId: requestedDurableSessionID
             )
             return ResumedChatSession(
@@ -1213,7 +1213,7 @@ final class ChatConnection: @unchecked Sendable {
 
     private func parseInteractionResponse(_ result: [String: Any]) throws -> ChatResponse {
         do {
-            let status = try MercuryCore.RpcResultDecoder.shared.interactionResponse(resultJson: resultJSON(result))
+            let status = try ArielCore.RpcResultDecoder.shared.interactionResponse(resultJson: resultJSON(result))
             return ChatResponse(status: ChatResponse.Status.fromWire(status.name), nextApproval: nil)
         } catch {
             throw sharedProtocolError(error)

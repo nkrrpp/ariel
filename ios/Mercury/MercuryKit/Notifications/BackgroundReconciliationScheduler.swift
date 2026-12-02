@@ -2,7 +2,7 @@ import Foundation
 import BackgroundTasks
 
 enum BackgroundNotificationTask {
-    static let identifier = "com.unsupportedpastels.mercury.reconcile"
+    static let identifier = "com.unsupportedpastels.ariel.reconcile"
 }
 
 struct BackgroundReconciliationScheduler {

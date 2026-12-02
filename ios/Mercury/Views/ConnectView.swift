@@ -435,7 +435,7 @@ struct ConnectView: View {
         .padding(.top, 4)
     }
 
-    // MARK: - Mercury Relay
+    // MARK: - Relay
 
     @ViewBuilder
     private var relaySection: some View {
@@ -545,7 +545,7 @@ struct ConnectView: View {
 
         VStack(alignment: .leading, spacing: 8) {
             Label("End-to-end encrypted — the relay only routes ciphertext.", systemImage: "lock.shield")
-            Label("Requires the Mercury Relay plugin on your Hermes host.", systemImage: "puzzlepiece.extension")
+            Label("Requires the Relay plugin on your Hermes host.", systemImage: "puzzlepiece.extension")
             Label("The host operator approves each device by fingerprint.", systemImage: "checkmark.seal")
         }
         .font(.caption)

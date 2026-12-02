@@ -1,7 +1,7 @@
 package com.unsupportedpastels.hermesandroid.connection
 
-import com.unsupportedpastels.mercury.core.origin.OriginParseResult
-import com.unsupportedpastels.mercury.core.origin.ServerOriginPolicy
+import com.unsupportedpastels.ariel.core.origin.OriginParseResult
+import com.unsupportedpastels.ariel.core.origin.ServerOriginPolicy
 
 /**
  * Canonical server origin. Parsing and canonicalization decide in the shared

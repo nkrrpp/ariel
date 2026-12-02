@@ -1,7 +1,7 @@
 package com.unsupportedpastels.hermesandroid.files
 
 import com.unsupportedpastels.hermesandroid.connection.ServerOrigin
-import com.unsupportedpastels.mercury.core.files.RelayFoldersContract
+import com.unsupportedpastels.ariel.core.files.RelayFoldersContract
 import java.io.File
 
 const val MAX_HOST_FILE_ENTRIES = 500

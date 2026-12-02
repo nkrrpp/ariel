@@ -1,5 +1,5 @@
 import Foundation
-import MercuryCore
+import ArielCore
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -355,7 +355,7 @@ final class ConnectionController {
         FileHandle.standardError.write(Data("AUTHDEBUG \(message)\n".utf8))
     }
 
-    // MARK: - Mercury Relay
+    // MARK: - Relay
 
     /// Connects through a paired relay target: proves admission with one
     /// in-process read, seeds the session list, and enters `.connected` with
@@ -456,7 +456,7 @@ final class ConnectionController {
     static func relayFailureMessage(_ error: Error) -> String {
         switch error as? RelayConnectionError {
         case .routingRejected:
-            return "The relay refused this phone's pairing token. Remove this relay and pair again from your host's Mercury Relay page."
+            return "The relay refused this phone's pairing token. Remove this relay and pair again from your host's Relay page."
         case .noHost:
             return "Your Hermes host isn't connected to the relay. Start Hermes on the host, then retry."
         case .notAuthorized:
@@ -923,7 +923,7 @@ final class ConnectionController {
         selectedProfile: String,
         rpc: Bool
     ) -> [String] {
-        let core = MercuryCore.ProfileCatalogPolicy.shared
+        let core = ArielCore.ProfileCatalogPolicy.shared
         let sanitized = rpc
             ? Array(core.sanitizeRpcNames(names: discovered))
             : Array(core.sanitizeRestNames(names: discovered))

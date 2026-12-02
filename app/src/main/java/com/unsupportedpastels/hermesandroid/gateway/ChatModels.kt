@@ -1,6 +1,6 @@
 package com.unsupportedpastels.hermesandroid.gateway
 
-import com.unsupportedpastels.mercury.core.transcript.ClarifyQuestion
+import com.unsupportedpastels.ariel.core.transcript.ClarifyQuestion
 import com.unsupportedpastels.hermesandroid.app.DurableSessionId
 import com.unsupportedpastels.hermesandroid.app.RunTodoItem
 import com.unsupportedpastels.hermesandroid.connection.ServerOrigin
@@ -131,7 +131,7 @@ data class HermesChatResponse(
  */
 data class SlashCompletionItem(
     val text: String,
-    val display: String = com.unsupportedpastels.mercury.core.slash.SlashCommandPolicy.defaultDisplay(text),
+    val display: String = com.unsupportedpastels.ariel.core.slash.SlashCommandPolicy.defaultDisplay(text),
     val meta: String? = null,
 )
 
@@ -292,10 +292,10 @@ data class ModelSwitchResult(
     val confirmationMessage: String? = null,
 )
 
-val ValidReasoningEfforts = com.unsupportedpastels.mercury.core.slash.SlashCommandPolicy.VALID_REASONING_EFFORTS
+val ValidReasoningEfforts = com.unsupportedpastels.ariel.core.slash.SlashCommandPolicy.VALID_REASONING_EFFORTS
 
 fun canonicalReasoningEffort(value: String): String? =
-    com.unsupportedpastels.mercury.core.slash.SlashCommandPolicy.canonicalReasoningEffort(value)
+    com.unsupportedpastels.ariel.core.slash.SlashCommandPolicy.canonicalReasoningEffort(value)
 
 interface HermesChatEvent {
     val sessionId: RuntimeSessionId

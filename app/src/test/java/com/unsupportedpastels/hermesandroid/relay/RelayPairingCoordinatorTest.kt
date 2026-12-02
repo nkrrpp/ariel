@@ -1,10 +1,10 @@
 package com.unsupportedpastels.hermesandroid.relay
 
-import com.unsupportedpastels.mercury.core.relay.RelayPlatformCrypto
-import com.unsupportedpastels.mercury.core.relay.RelayBase64
-import com.unsupportedpastels.mercury.core.relay.RelayPairedTarget
-import com.unsupportedpastels.mercury.core.relay.RelaySecureChannel
-import com.unsupportedpastels.mercury.core.relay.RelayTargetStatus
+import com.unsupportedpastels.ariel.core.relay.RelayPlatformCrypto
+import com.unsupportedpastels.ariel.core.relay.RelayBase64
+import com.unsupportedpastels.ariel.core.relay.RelayPairedTarget
+import com.unsupportedpastels.ariel.core.relay.RelaySecureChannel
+import com.unsupportedpastels.ariel.core.relay.RelayTargetStatus
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.test.runTest
@@ -66,7 +66,7 @@ class RelayPairingCoordinatorTest {
         assertEquals("routing.offer.token", pairingRoutingToken)
         assertEquals("routing.device.token", target.relayRoutingToken)
         assertEquals(
-            com.unsupportedpastels.mercury.core.relay.RelayFingerprint.shortAuthenticationString(
+            com.unsupportedpastels.ariel.core.relay.RelayFingerprint.shortAuthenticationString(
                 RelayPlatformCrypto,
                 binding,
             ),

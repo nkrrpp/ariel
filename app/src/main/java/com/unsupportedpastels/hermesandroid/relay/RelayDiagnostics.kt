@@ -135,7 +135,7 @@ class RelayDiagnostics(
     private val monotonicNanos: () -> Long = { System.nanoTime() },
     private val attemptIdFactory: () -> String = { UUID.randomUUID().toString().replace("-", "").take(12) },
     appBuildMetadata: RelayAppBuildMetadata = RelayAppBuildMetadata.Unknown,
-    // Off unless enabled per tag (`adb shell setprop log.tag.MercuryRelay DEBUG`):
+    // Off unless enabled per tag (`adb shell setprop log.tag.ArielRelay DEBUG`):
     // release builds must not narrate relay attempts into logcat.
     private val logger: (String) -> Unit = { line ->
         if (Log.isLoggable(LOG_TAG, Log.DEBUG)) Log.d(LOG_TAG, line)
@@ -220,7 +220,7 @@ class RelayDiagnostics(
         const val DEFAULT_CAPACITY = 32
         const val MAX_CAPACITY = 64
         val shared: RelayDiagnostics = RelayDiagnostics()
-        private const val LOG_TAG = "MercuryRelay"
+        private const val LOG_TAG = "ArielRelay"
         private const val NANOS_PER_MILLISECOND = 1_000_000L
         private const val UNKNOWN_VALUE = "unknown"
     }

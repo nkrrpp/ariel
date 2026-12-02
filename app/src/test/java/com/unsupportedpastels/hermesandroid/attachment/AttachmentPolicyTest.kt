@@ -1,7 +1,7 @@
 package com.unsupportedpastels.hermesandroid.attachment
 
 import com.unsupportedpastels.hermesandroid.app.ComposerAttachment
-import com.unsupportedpastels.mercury.core.attachment.AttachmentAddResult
+import com.unsupportedpastels.ariel.core.attachment.AttachmentAddResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows

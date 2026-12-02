@@ -1,7 +1,7 @@
 package com.unsupportedpastels.hermesandroid.gateway
 
-import com.unsupportedpastels.mercury.core.transcript.ChatEvent
-import com.unsupportedpastels.mercury.core.transcript.ChatEventDecoder
+import com.unsupportedpastels.ariel.core.transcript.ChatEvent
+import com.unsupportedpastels.ariel.core.transcript.ChatEventDecoder
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

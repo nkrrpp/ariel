@@ -1,15 +1,15 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 /// Swift-native facade for events decoded by the shared KMP wire policy.
 extension ChatEvent {
-    init?(shared event: MercuryCore.ChatEvent) {
+    init?(shared event: ArielCore.ChatEvent) {
         switch event {
-        case let value as MercuryCore.ChatEventMessageStart:
+        case let value as ArielCore.ChatEventMessageStart:
             self = .messageStart(sessionID: value.sessionId, text: value.text)
-        case let value as MercuryCore.ChatEventMessageDelta:
+        case let value as ArielCore.ChatEventMessageDelta:
             self = .messageDelta(sessionID: value.sessionId, text: value.text)
-        case let value as MercuryCore.ChatEventMessageComplete:
+        case let value as ArielCore.ChatEventMessageComplete:
             self = .messageComplete(
                 sessionID: value.sessionId,
                 text: value.text,
@@ -28,19 +28,19 @@ extension ChatEvent {
                     )
                 }
             )
-        case let value as MercuryCore.ChatEventReasoningDelta:
+        case let value as ArielCore.ChatEventReasoningDelta:
             self = .reasoningDelta(sessionID: value.sessionId, text: value.text, replace: value.replace)
-        case let value as MercuryCore.ChatEventMessageInterim:
+        case let value as ArielCore.ChatEventMessageInterim:
             self = .messageInterim(
                 sessionID: value.sessionId,
                 text: value.text,
                 alreadyStreamed: value.alreadyStreamed
             )
-        case let value as MercuryCore.ChatEventToolGenerating:
+        case let value as ArielCore.ChatEventToolGenerating:
             self = .toolGenerating(sessionID: value.sessionId, name: value.name)
-        case let value as MercuryCore.ChatEventSessionTitle:
+        case let value as ArielCore.ChatEventSessionTitle:
             self = .sessionTitle(sessionID: value.sessionId, title: value.title)
-        case let value as MercuryCore.ChatEventSessionInfo:
+        case let value as ArielCore.ChatEventSessionInfo:
             self = .sessionInfo(
                 sessionID: value.sessionId,
                 storedSessionID: value.storedSessionId,
@@ -51,25 +51,25 @@ extension ChatEvent {
                 title: value.title,
                 running: value.running?.boolValue
             )
-        case let value as MercuryCore.ChatEventError:
+        case let value as ArielCore.ChatEventError:
             self = .error(sessionID: value.sessionId, message: value.message)
-        case let value as MercuryCore.ChatEventToolStart:
+        case let value as ArielCore.ChatEventToolStart:
             self = .toolStart(
                 sessionID: value.sessionId,
                 toolID: value.toolId,
                 name: value.name,
                 context: value.context
             )
-        case let value as MercuryCore.ChatEventToolComplete:
+        case let value as ArielCore.ChatEventToolComplete:
             self = .toolComplete(
                 sessionID: value.sessionId,
                 toolID: value.toolId,
                 name: value.name,
                 summary: value.summary
             )
-        case let value as MercuryCore.ChatEventStatusUpdate:
+        case let value as ArielCore.ChatEventStatusUpdate:
             self = .statusUpdate(sessionID: value.sessionId, kind: value.kind, text: value.text)
-        case let value as MercuryCore.ChatEventClarifyRequest:
+        case let value as ArielCore.ChatEventClarifyRequest:
             self = .clarifyRequest(
                 sessionID: value.sessionId,
                 requestID: value.requestId,
@@ -80,9 +80,9 @@ extension ChatEvent {
                     ClarifyQuestion(qid: $0.qid, question: $0.question, choices: $0.choices, multiSelect: $0.multiSelect)
                 }
             )
-        case let value as MercuryCore.ChatEventClarifyExpire:
+        case let value as ArielCore.ChatEventClarifyExpire:
             self = .clarifyExpire(sessionID: value.sessionId, requestID: value.requestId)
-        case let value as MercuryCore.ChatEventApprovalRequest:
+        case let value as ArielCore.ChatEventApprovalRequest:
             self = .approvalRequest(
                 sessionID: value.sessionId,
                 requestID: value.requestId,
@@ -90,9 +90,9 @@ extension ChatEvent {
                 description: value.description_,
                 choices: value.choices
             )
-        case let value as MercuryCore.ChatEventApprovalExpire:
+        case let value as ArielCore.ChatEventApprovalExpire:
             self = .approvalExpire(sessionID: value.sessionId, requestID: value.requestId)
-        case let value as MercuryCore.ChatEventUnsupportedBlockingRequest:
+        case let value as ArielCore.ChatEventUnsupportedBlockingRequest:
             guard let kind = UnsupportedBlockingKind(shared: value.kind) else { return nil }
             self = .unsupportedBlockingRequest(
                 sessionID: value.sessionId,
@@ -100,7 +100,7 @@ extension ChatEvent {
                 requestID: value.requestId,
                 prompt: value.prompt
             )
-        case let value as MercuryCore.ChatEventUnsupportedBlockingExpire:
+        case let value as ArielCore.ChatEventUnsupportedBlockingExpire:
             guard let kind = UnsupportedBlockingKind(shared: value.kind) else { return nil }
             self = .unsupportedBlockingExpire(
                 sessionID: value.sessionId,
@@ -114,7 +114,7 @@ extension ChatEvent {
 }
 
 private extension UnsupportedBlockingKind {
-    init?(shared kind: MercuryCore.UnsupportedBlockingKind) {
+    init?(shared kind: ArielCore.UnsupportedBlockingKind) {
         if kind == .secret { self = .secret }
         else if kind == .sudo { self = .sudo }
         else if kind == .terminalread { self = .terminalRead }

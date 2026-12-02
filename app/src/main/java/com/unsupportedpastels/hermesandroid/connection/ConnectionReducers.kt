@@ -12,9 +12,9 @@ import com.unsupportedpastels.hermesandroid.gateway.ModelSelection
 import com.unsupportedpastels.hermesandroid.relay.RelayConnectionException
 import com.unsupportedpastels.hermesandroid.relay.RelayConnectionFailure
 import com.unsupportedpastels.hermesandroid.session.BulkDeleteSelectionDecision
-import com.unsupportedpastels.mercury.core.rpc.ModelCapabilitiesSpec
-import com.unsupportedpastels.mercury.core.rpc.ModelCapabilityPolicy
-import com.unsupportedpastels.mercury.core.transcript.InterruptSentinel
+import com.unsupportedpastels.ariel.core.rpc.ModelCapabilitiesSpec
+import com.unsupportedpastels.ariel.core.rpc.ModelCapabilityPolicy
+import com.unsupportedpastels.ariel.core.transcript.InterruptSentinel
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -168,7 +168,7 @@ internal fun relayConnectionErrorMessage(error: Throwable): String {
     val failure = generateSequence(error) { it.cause }.filterIsInstance<RelayConnectionException>().firstOrNull()?.failure
     return when (failure) {
         RelayConnectionFailure.RoutingRejected ->
-            "The relay refused this phone's pairing token. Remove this relay and pair again from your host's Mercury Relay page."
+            "The relay refused this phone's pairing token. Remove this relay and pair again from your host's Relay page."
         RelayConnectionFailure.NoHost ->
             "Your Hermes host isn't connected to the relay. Start Hermes on the host, then retry."
         RelayConnectionFailure.NotAuthorized ->

@@ -26,8 +26,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.unsupportedpastels.hermesandroid.gateway.AuthenticationState
 import com.unsupportedpastels.hermesandroid.gateway.ConnectionState
-import com.unsupportedpastels.mercury.core.connection.ConnectionDotPolicy
-import com.unsupportedpastels.mercury.core.connection.ConnectionDotState
+import com.unsupportedpastels.ariel.core.connection.ConnectionDotPolicy
+import com.unsupportedpastels.ariel.core.connection.ConnectionDotState
 
 /** Maps the transport enums onto the transport-free dot policy. */
 internal fun connectionDotState(

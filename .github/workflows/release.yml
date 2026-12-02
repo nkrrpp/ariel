@@ -44,7 +44,7 @@ jobs:
       # screenshot check to publishing would block releases. The shared KMP
       # core's common tests do run: the release APK links it.
       - name: Run verification gates
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug :shared:mercury-core:check
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug :shared:ariel-core:check
 
       - name: Decode upload keystore
         env:

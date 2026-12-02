@@ -1,12 +1,12 @@
 package com.unsupportedpastels.hermesandroid.relay
 
-import com.unsupportedpastels.mercury.core.relay.RelayPlatformCrypto
-import com.unsupportedpastels.mercury.core.relay.RelayBase64
-import com.unsupportedpastels.mercury.core.relay.RelayFraming
-import com.unsupportedpastels.mercury.core.relay.RelayFrameReassembler
-import com.unsupportedpastels.mercury.core.relay.RelayPairedTarget
-import com.unsupportedpastels.mercury.core.relay.RelaySecureChannel
-import com.unsupportedpastels.mercury.core.relay.RelayTargetStatus
+import com.unsupportedpastels.ariel.core.relay.RelayPlatformCrypto
+import com.unsupportedpastels.ariel.core.relay.RelayBase64
+import com.unsupportedpastels.ariel.core.relay.RelayFraming
+import com.unsupportedpastels.ariel.core.relay.RelayFrameReassembler
+import com.unsupportedpastels.ariel.core.relay.RelayPairedTarget
+import com.unsupportedpastels.ariel.core.relay.RelaySecureChannel
+import com.unsupportedpastels.ariel.core.relay.RelayTargetStatus
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -121,7 +121,7 @@ class RelayTransportTest {
         )
         assertEquals(RelayDiagnosticStatus.Failed, diagnostics.snapshot().last().status)
         assertEquals(RelayDiagnosticReason.NotAuthorized, diagnostics.snapshot().last().reason)
-        assertFalse(logs.joinToString().contains("Mercury Relay connection failed"))
+        assertFalse(logs.joinToString().contains("Relay connection failed"))
     }
 
     @Test

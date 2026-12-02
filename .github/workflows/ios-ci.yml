@@ -2,7 +2,7 @@ name: iOS CI
 
 # The iOS gate from AGENTS.md: regenerate the Xcode project with XcodeGen and
 # build + test the Mercury scheme on a simulator. The Xcode pre-build phase in
-# ios/project.yml shells out to ./gradlew to link the MercuryCore KMP framework,
+# ios/project.yml shells out to ./gradlew to link the ArielCore KMP framework,
 # so the runner needs JDK 17 on PATH before xcodebuild starts. Path-filtered to
 # the inputs that can change the iOS build; the Android job covers the rest.
 on:
@@ -35,9 +35,9 @@ concurrency:
 jobs:
   verify:
     name: XcodeGen, build, and test on simulator
-    # Pinned to an Apple Silicon runner: mercury-core builds only the
+    # Pinned to an Apple Silicon runner: ariel-core builds only the
     # iosSimulatorArm64 framework and the Xcode pre-build phase links it for
-    # every simulator build, so an x86_64 macOS runner cannot link MercuryCore.
+    # every simulator build, so an x86_64 macOS runner cannot link ArielCore.
     runs-on: macos-15
     timeout-minutes: 60
 

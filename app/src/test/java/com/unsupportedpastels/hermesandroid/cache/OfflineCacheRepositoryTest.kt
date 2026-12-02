@@ -98,7 +98,7 @@ class OfflineCacheRepositoryTest {
         repository.writeTranscript(scope, summary("notice"), listOf(message), nowEpochSeconds = 10)
         val restored = repository.readTranscript(scope, DurableSessionId("notice")).single()
         assertEquals(message, restored)
-        assertTrue(com.unsupportedpastels.mercury.core.transcript.InternalCompletionNotice.isNotice(
+        assertTrue(com.unsupportedpastels.ariel.core.transcript.InternalCompletionNotice.isNotice(
             restored.role.name.lowercase(), restored.text, restored.displayKind))
     }
 

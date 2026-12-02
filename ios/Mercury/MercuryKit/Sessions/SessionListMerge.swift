@@ -1,5 +1,5 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 // MARK: - Mergeable session surface
 
@@ -64,10 +64,10 @@ enum SessionListMerge {
         currentSessions: [Session],
         pendingDraftIDs: Set<String>
     ) -> [Session] {
-        let preserved = MercuryCore.SessionListMergePolicy.shared.preservedDraftIndices(
+        let preserved = ArielCore.SessionListMergePolicy.shared.preservedDraftIndices(
             serverIds: serverSessions.map(\.id),
             currentSessions: currentSessions.map {
-                MercuryCore.SessionMergeEntry(id: $0.id, isLocalDraft: $0.isLocalDraft)
+                ArielCore.SessionMergeEntry(id: $0.id, isLocalDraft: $0.isLocalDraft)
             },
             pendingDraftIds: pendingDraftIDs
         )

@@ -2,9 +2,9 @@ package com.unsupportedpastels.hermesandroid.gateway
 
 import com.unsupportedpastels.hermesandroid.app.DurableSessionId
 import com.unsupportedpastels.hermesandroid.app.RunTodoItem
-import com.unsupportedpastels.mercury.core.transcript.BillingInfo as SharedBillingInfo
-import com.unsupportedpastels.mercury.core.transcript.ChatEvent as SharedChatEvent
-import com.unsupportedpastels.mercury.core.transcript.UnsupportedBlockingKind as SharedBlockingKind
+import com.unsupportedpastels.ariel.core.transcript.BillingInfo as SharedBillingInfo
+import com.unsupportedpastels.ariel.core.transcript.ChatEvent as SharedChatEvent
+import com.unsupportedpastels.ariel.core.transcript.UnsupportedBlockingKind as SharedBlockingKind
 
 /** Native boundary around the shared event alphabet; transport ownership stays Android-local. */
 internal fun SharedChatEvent.toAndroidEvent(todos: List<RunTodoItem>? = null): HermesChatEvent? {

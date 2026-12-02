@@ -2,7 +2,7 @@ package com.unsupportedpastels.hermesandroid.connection
 
 import com.unsupportedpastels.hermesandroid.app.*
 import com.unsupportedpastels.hermesandroid.gateway.*
-import com.unsupportedpastels.mercury.core.progress.DurableProgressParser
+import com.unsupportedpastels.ariel.core.progress.DurableProgressParser
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond

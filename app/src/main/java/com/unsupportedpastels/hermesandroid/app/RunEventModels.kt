@@ -3,8 +3,8 @@ package com.unsupportedpastels.hermesandroid.app
 import com.unsupportedpastels.hermesandroid.gateway.HermesChatEvent
 import com.unsupportedpastels.hermesandroid.gateway.RuntimeSessionId
 import com.unsupportedpastels.hermesandroid.gateway.UnsupportedBlockingKind
-import com.unsupportedpastels.mercury.core.interaction.ClarifyAnswerPolicy
-import com.unsupportedpastels.mercury.core.transcript.ClarifyQuestion
+import com.unsupportedpastels.ariel.core.interaction.ClarifyAnswerPolicy
+import com.unsupportedpastels.ariel.core.transcript.ClarifyQuestion
 
 const val MAX_RUN_TOOL_ROWS = 50
 const val MAX_RUN_TODO_ITEMS = 50
@@ -36,9 +36,9 @@ data class RunToolRow(
 )
 
 /** Milestone shape is a shared decision: the same rows drive Android and iOS. */
-typealias RunTodoStatus = com.unsupportedpastels.mercury.core.progress.RunTodoStatus
+typealias RunTodoStatus = com.unsupportedpastels.ariel.core.progress.RunTodoStatus
 
-typealias RunTodoItem = com.unsupportedpastels.mercury.core.progress.RunTodoItem
+typealias RunTodoItem = com.unsupportedpastels.ariel.core.progress.RunTodoItem
 
 data class RunStatus(
     val kind: String,

@@ -421,7 +421,7 @@ struct HostFilesView: View {
         if let access = error as? HostFilesAccessError {
             switch access {
             case .relayUnsupported:
-                return "Folder browsing and creation are unavailable through Mercury Relay; enter an existing server folder path manually."
+                return "Folder browsing and creation are unavailable through Relay; enter an existing server folder path manually."
             case .directOriginUnavailable:
                 return "Connect directly to a Hermes server to browse folders."
             }

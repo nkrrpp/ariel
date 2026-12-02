@@ -13,8 +13,8 @@ import androidx.core.app.NotificationCompat
 import com.unsupportedpastels.hermesandroid.MainActivity
 import com.unsupportedpastels.hermesandroid.R
 import com.unsupportedpastels.hermesandroid.app.DurableSessionId
-import com.unsupportedpastels.mercury.core.notifications.NotificationInputKind
-import com.unsupportedpastels.mercury.core.notifications.NotificationTextPolicy
+import com.unsupportedpastels.ariel.core.notifications.NotificationInputKind
+import com.unsupportedpastels.ariel.core.notifications.NotificationTextPolicy
 
 interface TurnNotificationController {
     fun turnStarted(sessionId: DurableSessionId, title: String, activeCount: Int)

@@ -1,6 +1,6 @@
 import UserNotifications
 import MercuryNotificationPreviewKit
-import MercuryCore
+import ArielCore
 
 final class NotificationService: UNNotificationServiceExtension {
     private let lock = NSLock()

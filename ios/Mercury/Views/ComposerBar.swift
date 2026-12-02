@@ -2,7 +2,7 @@ import SwiftUI
 import PhotosUI
 import UniformTypeIdentifiers
 import Combine
-import MercuryCore
+import ArielCore
 
 /// Message composer: vertical-axis text field + send button.
 ///
@@ -59,7 +59,7 @@ struct ComposerBar: View {
     var onReasoningSelected: ((String) -> Void)? = nil
     var onFastSelected: ((Bool) -> Void)? = nil
     var onOpenContext: (() -> Void)? = nil
-    var activity: MercuryCore.ActivityLineState? = nil
+    var activity: ArielCore.ActivityLineState? = nil
     var activityStartedAtMillis: Int64? = nil
     var onOpenActivity: (() -> Void)? = nil
 

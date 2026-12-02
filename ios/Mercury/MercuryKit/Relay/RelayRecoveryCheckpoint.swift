@@ -1,11 +1,11 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 /// Memory-only checkpoint owner. The shared immutable state decides generation,
 /// lease binding and monotonic advancement; this lock only serializes callbacks.
 final class RelayRecoveryCheckpoint: @unchecked Sendable {
     private let lock = NSLock()
-    private var core = MercuryCore.RelayLeaseCheckpointState(leaseId: nil, cursor: 0, generation: 0)
+    private var core = ArielCore.RelayLeaseCheckpointState(leaseId: nil, cursor: 0, generation: 0)
 
     func begin() -> (generation: Int64, cursor: Int64) {
         lock.lock()

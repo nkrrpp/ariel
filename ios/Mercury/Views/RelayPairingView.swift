@@ -14,7 +14,7 @@ struct RelayPairingView: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle("Pair Mercury Relay")
+                .navigationTitle("Pair Relay")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -61,7 +61,7 @@ struct RelayPairingView: View {
 
     private var scanContent: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("On the machine running Hermes, open the Mercury Relay dashboard tab or desktop app and choose “Pair device”, then scan the code.")
+            Text("On the machine running Hermes, open the Relay dashboard tab or desktop app and choose “Pair device”, then scan the code.")
                 .font(.subheadline)
                 .foregroundStyle(Color.secondary)
 

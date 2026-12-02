@@ -48,7 +48,7 @@ import com.unsupportedpastels.hermesandroid.notifications.synchronizeVisibleSess
 import com.unsupportedpastels.hermesandroid.relay.RelayCodeScanner
 import com.unsupportedpastels.hermesandroid.relay.RelayUiState
 import com.unsupportedpastels.hermesandroid.relay.RelayViewModel
-import com.unsupportedpastels.mercury.core.relay.RelayPairedTarget
+import com.unsupportedpastels.ariel.core.relay.RelayPairedTarget
 import com.unsupportedpastels.hermesandroid.session.SavedSessionFilter
 import com.unsupportedpastels.hermesandroid.share.SharePayload
 import com.unsupportedpastels.hermesandroid.share.nextShareRequestId
@@ -365,7 +365,7 @@ internal fun HermesAppHost(
         if (snapshot.relayTargetId != null) return@LaunchedEffect
         val target = relayState.targets
             .asSequence()
-            .filter { it.status == com.unsupportedpastels.mercury.core.relay.RelayTargetStatus.Approved }
+            .filter { it.status == com.unsupportedpastels.ariel.core.relay.RelayTargetStatus.Approved }
             .maxWithOrNull(
                 compareBy<RelayPairedTarget>(
                     { it.lastUsedEpochSeconds ?: Long.MIN_VALUE },

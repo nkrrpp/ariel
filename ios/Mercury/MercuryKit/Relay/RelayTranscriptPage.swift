@@ -1,12 +1,12 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 /// Relay filtering keeps raw-row cursors authoritative even on an empty visible page.
 struct RelayTranscriptPage {
     var messages: [TranscriptMessage]
     var nextOffset: Int
     var hasMore: Bool
-    var progress: MercuryCore.DurableProgress = MercuryCore.DurableProgressBridge.shared.initial()
+    var progress: ArielCore.DurableProgress = ArielCore.DurableProgressBridge.shared.initial()
     static func decode(_ result: [String: Any], offset: Int, limit: Int) throws -> Self {
         let raw = result["messages"] as? [[String: Any]] ?? []
         let data = try JSONSerialization.data(withJSONObject: raw)

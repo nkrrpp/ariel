@@ -33,7 +33,7 @@
 
 ### 1.3 Windows는 코어가 이미 재사용 가능
 
-- `shared/mercury-core` = 102개 Kotlin 파일, 타깃은 **android + ios(arm64/sim)** 뿐
+- `shared/ariel-core` = 102개 Kotlin 파일, 타깃은 **android + ios(arm64/sim)** 뿐
 - Android UI = 158개 파일 / 2.1MB — 여기에 UI·플랫폼 I/O가 몰려 있음
 - 즉 **로직은 이미 공유 구조**이고, Windows는 (a) shared에 `jvm()` 타깃 추가 + (b) 데스크톱 UI 신규 + (c) Ktor 기반 네트워크 이식이면 된다
 
@@ -73,12 +73,12 @@
 11. 응답 문장을 길게 눌러 선택 → 메뉴에 **인용해서 질문**
 12. 컴포저 위에 인용 칩(원문 일부 + ✕)이 붙는다
 13. 전송 본문은 `> 인용문` 블록 + 질문으로 합성 — 서버 계약 변경 없음
-14. 인용 합성 규칙(길이 제한, 줄바꿈, 코드블록 보존, 다중 인용)은 **shared/mercury-core** 에 둔다 → Android·iOS·Windows 동일 동작
+14. 인용 합성 규칙(길이 제한, 줄바꿈, 코드블록 보존, 다중 인용)은 **shared/ariel-core** 에 둔다 → Android·iOS·Windows 동일 동작
 15. Compose 선택 콜백이 없으면 1차는 롱프레스 "이 문단 인용"으로 시작하고 선택 기반으로 확장
 
 ### E. Windows 클라이언트 (큼)
 
-15. `shared/mercury-core` 에 `jvm()` 타깃 추가 (순수 로직이라 먼저 컴파일 통과 확인)
+15. `shared/ariel-core` 에 `jvm()` 타깃 추가 (순수 로직이라 먼저 컴파일 통과 확인)
 16. 네트워크 계층(JSON-RPC over WS, ticket 발급)을 shared로 올려 Android·Windows 공용으로
 17. Compose Multiplatform 데스크톱 앱 신규: 세션 목록 → 대화 → 컴포저(멘션 포함) → 승인/클라리파이
 18. 2단계: 첨부·아티팩트·프로세스, 3단계: 릴레이·보이스

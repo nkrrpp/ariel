@@ -62,7 +62,7 @@ jobs:
           python3 tools/fake-hermes/verify.py 8787
 
       - name: Run verification gates
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug validateDebugScreenshotTest :shared:mercury-core:check
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug validateDebugScreenshotTest :shared:ariel-core:check
 
       - name: Upload reports on failure
         if: failure()

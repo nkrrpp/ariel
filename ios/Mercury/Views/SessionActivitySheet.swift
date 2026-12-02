@@ -1,5 +1,5 @@
 import SwiftUI
-import MercuryCore
+import ArielCore
 
 /// Session-wide observations in one native sheet. Reported output stays reported
 /// output; old timestamps, restored plans, and disconnected tools never animate.
@@ -150,7 +150,7 @@ struct SessionActivitySheet: View {
     }
 
     @ViewBuilder
-    private func milestones(_ status: MercuryCore.RunTodoStatus, title: String) -> some View {
+    private func milestones(_ status: ArielCore.RunTodoStatus, title: String) -> some View {
         let rows = state.progress.milestones.filter { $0.status == status }
         if !rows.isEmpty {
             section(title)

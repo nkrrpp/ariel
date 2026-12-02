@@ -1,17 +1,17 @@
 import Foundation
-import MercuryCore
+import ArielCore
 import Security
 
-/// Bounds for locally paired Mercury Relay targets. Relay records live in
+/// Bounds for locally paired Relay targets. Relay records live in
 /// their own Keychain service, fully separate from direct OAuth/basic
-/// credentials (`com.unsupportedpastels.mercury.tokens`) and from the direct
+/// credentials (`com.unsupportedpastels.ariel.tokens`) and from the direct
 /// server catalog, so removing or renaming either side can never touch the
 /// other's material.
 enum RelayTargetPolicy {
-    static let maxTargets = Int(MercuryCore.RelayTargetCodec.shared.maxTargets)
-    static let maxLabelCharacters = Int(MercuryCore.RelayTargetCodec.shared.maxLabelCharacters)
-    static let maxPersistedBytes = Int(MercuryCore.RelayTargetCodec.shared.maxPersistedBytes)
-    static let persistedVersion = Int(MercuryCore.RelayTargetCodec.shared.persistedVersion)
+    static let maxTargets = Int(ArielCore.RelayTargetCodec.shared.maxTargets)
+    static let maxLabelCharacters = Int(ArielCore.RelayTargetCodec.shared.maxLabelCharacters)
+    static let maxPersistedBytes = Int(ArielCore.RelayTargetCodec.shared.maxPersistedBytes)
+    static let persistedVersion = Int(ArielCore.RelayTargetCodec.shared.persistedVersion)
 }
 
 enum RelayTargetStoreError: Error, Equatable {
@@ -91,7 +91,7 @@ protocol RelayTargetPersisting: Sendable {
 
 /// Device-only Keychain persistence in a dedicated relay service.
 struct KeychainRelayTargetPersistence: RelayTargetPersisting {
-    private static let service = "com.unsupportedpastels.mercury.relay-targets"
+    private static let service = "com.unsupportedpastels.ariel.relay-targets"
     private static let account = "targets-v1"
 
     func readRelayTargetData() throws -> Data? {
@@ -156,7 +156,7 @@ actor RelayTargetStore {
         }
         let targets: [RelayPairedTarget]
         do {
-            targets = try MercuryCore.RelayTargetCodec.shared
+            targets = try ArielCore.RelayTargetCodec.shared
                 .decode(data: data.relayKotlinBytes)
                 .map(RelayPairedTarget.init(core:))
         } catch {
@@ -206,7 +206,7 @@ actor RelayTargetStore {
             throw RelayTargetStoreError.unknownTarget
         }
         guard !token.isEmpty,
-              token.count <= Int(MercuryCore.RelayProtocolPolicy.shared.maxRoutingTokenCharacters),
+              token.count <= Int(ArielCore.RelayProtocolPolicy.shared.maxRoutingTokenCharacters),
               token.utf8.allSatisfy({ $0 >= 0x21 && $0 <= 0x7e })
         else { throw RelayTargetStoreError.corruptState }
         targets[index].relayRoutingToken = token
@@ -252,7 +252,7 @@ actor RelayTargetStore {
     private func persist(_ targets: [RelayPairedTarget]) throws {
         let data: Data
         do {
-            data = try MercuryCore.RelayTargetCodec.shared
+            data = try ArielCore.RelayTargetCodec.shared
                 .encode(targets: targets.map(\.coreTarget))
                 .relayData
         } catch {
@@ -267,8 +267,8 @@ actor RelayTargetStore {
 }
 
 private extension RelayPairedTarget {
-    var coreTarget: MercuryCore.RelayPairedTarget {
-        MercuryCore.RelayPairedTarget(
+    var coreTarget: ArielCore.RelayPairedTarget {
+        ArielCore.RelayPairedTarget(
             id: id.uuidString,
             label: label,
             relayOrigin: relayOrigin,
@@ -284,7 +284,7 @@ private extension RelayPairedTarget {
         )
     }
 
-    init(core: MercuryCore.RelayPairedTarget) throws {
+    init(core: ArielCore.RelayPairedTarget) throws {
         guard let id = UUID(uuidString: core.id) else {
             throw RelayTargetStoreError.corruptState
         }

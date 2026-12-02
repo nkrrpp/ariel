@@ -1,5 +1,5 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 /// Memory-only custody owned by one selected pool scope, not a visible chat.
 /// The socket serializes delivery; the lock fences replacement attachments.
@@ -7,7 +7,7 @@ final class RelayTaskOwner: @unchecked Sendable {
     private let lock = NSLock()
     private var generation = UUID()
     private var profile = ""
-    private var bindings: [String: MercuryCore.RelayLeaseBinding] = [:]
+    private var bindings: [String: ArielCore.RelayLeaseBinding] = [:]
     private var tasks: [String: BackgroundTasks] = [:]
     /// The runtime each durable session was bound to before its current live
     /// binding. Retained rows keep the old runtime id; the registry reconciler
@@ -29,7 +29,7 @@ final class RelayTaskOwner: @unchecked Sendable {
         for (durable, state) in changes { sink(durable, state) }
     }
 
-    func attach(snapshot: MercuryCore.RelayLeaseSnapshot, profile: String) -> UUID {
+    func attach(snapshot: ArielCore.RelayLeaseSnapshot, profile: String) -> UUID {
         lock.lock()
         generation = UUID()
         self.profile = profile
@@ -61,10 +61,10 @@ final class RelayTaskOwner: @unchecked Sendable {
             if let old = prior.first(where: \.live) ?? prior.first { previousRuntimes[durable] = old.runtimeId }
         }
         for (id, binding) in bindings where binding.durableId == durable && id != runtime {
-            bindings[id] = MercuryCore.RelayLeaseBinding(runtimeId: id, durableId: durable,
+            bindings[id] = ArielCore.RelayLeaseBinding(runtimeId: id, durableId: durable,
                                                          profile: profile, live: false)
         }
-        bindings[runtime] = MercuryCore.RelayLeaseBinding(runtimeId: runtime, durableId: durable,
+        bindings[runtime] = ArielCore.RelayLeaseBinding(runtimeId: runtime, durableId: durable,
                                                          profile: profile, live: true)
         lock.unlock()
         publish(changes)

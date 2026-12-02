@@ -1,29 +1,29 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 /// Native value adaptation only. Android and iOS share the parser, observation
 /// reducer, optimistic-send rollback, and recovery version fence.
 enum SessionProgressBridge {
-    static func parse(_ rows: [[String: Any]]) -> MercuryCore.DurableProgress {
+    static func parse(_ rows: [[String: Any]]) -> ArielCore.DurableProgress {
         guard let data = try? JSONSerialization.data(withJSONObject: rows),
               let json = String(data: data, encoding: .utf8) else {
-            return MercuryCore.DurableProgressBridge.shared.initial()
+            return ArielCore.DurableProgressBridge.shared.initial()
         }
-        return MercuryCore.DurableProgressBridge.shared.parseJson(rowsJson: json)
+        return ArielCore.DurableProgressBridge.shared.parseJson(rowsJson: json)
     }
 
-    static func observation(_ event: ChatEvent) -> MercuryCore.ProgressObservation {
+    static func observation(_ event: ChatEvent) -> ArielCore.ProgressObservation {
         switch event {
         case .toolStart(_, let id, let name, let context, let historical):
-            return MercuryCore.ProgressObservationToolStarted(
+            return ArielCore.ProgressObservationToolStarted(
                 toolCallId: id, toolName: name, context: context, historical: historical)
         case .toolComplete(_, let id, let name, let summary, let snapshot, let historical):
-            return MercuryCore.ProgressObservationToolCompleted(
+            return ArielCore.ProgressObservationToolCompleted(
                 toolCallId: id, toolName: name, summary: summary, snapshot: snapshot, historical: historical)
         case .statusUpdate, .clarifyRequest, .approvalRequest:
-            return MercuryCore.ProgressObservationLiveness.shared
+            return ArielCore.ProgressObservationLiveness.shared
         default:
-            return MercuryCore.ProgressObservationUnrelated.shared
+            return ArielCore.ProgressObservationUnrelated.shared
         }
     }
 }
@@ -50,7 +50,7 @@ extension ChatSessionState {
     /// Milestones may be a recovered snapshot; saved plans never animate.
     var activityMilestonesLive: Bool { activityToolRowsLive && !progress.restored }
 
-    func activityLine(activeChildCount: Int) -> MercuryCore.ActivityLineState {
+    func activityLine(activeChildCount: Int) -> ArielCore.ActivityLineState {
         let phase: String
         switch connectionState {
         case .connecting: phase = "connecting"
@@ -59,7 +59,7 @@ extension ChatSessionState {
         }
         let running = transcript.tools.filter { $0.state == .running }
         let last = transcript.rows.last
-        return MercuryCore.ActivityLinePolicy.shared.decide(input: MercuryCore.ActivityLineInput(
+        return ArielCore.ActivityLinePolicy.shared.decide(input: ArielCore.ActivityLineInput(
             isSending: activityTurnActive,
             isStopping: isStopping,
             connectionPhase: phase,

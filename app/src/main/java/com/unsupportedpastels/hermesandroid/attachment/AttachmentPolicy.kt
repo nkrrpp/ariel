@@ -6,8 +6,8 @@ package com.unsupportedpastels.hermesandroid.attachment
  * These aliases keep existing call sites and imports unchanged; byte
  * streaming stays platform-local in [AttachmentIo].
  */
-typealias AttachmentPolicy = com.unsupportedpastels.mercury.core.attachment.AttachmentPolicy
-typealias AttachmentCandidate = com.unsupportedpastels.mercury.core.attachment.AttachmentCandidate
-typealias AttachmentKind = com.unsupportedpastels.mercury.core.attachment.AttachmentKind
-typealias AttachmentTooLargeException = com.unsupportedpastels.mercury.core.attachment.AttachmentTooLargeException
-typealias StagedAttachments = com.unsupportedpastels.mercury.core.attachment.StagedAttachments
+typealias AttachmentPolicy = com.unsupportedpastels.ariel.core.attachment.AttachmentPolicy
+typealias AttachmentCandidate = com.unsupportedpastels.ariel.core.attachment.AttachmentCandidate
+typealias AttachmentKind = com.unsupportedpastels.ariel.core.attachment.AttachmentKind
+typealias AttachmentTooLargeException = com.unsupportedpastels.ariel.core.attachment.AttachmentTooLargeException
+typealias StagedAttachments = com.unsupportedpastels.ariel.core.attachment.StagedAttachments

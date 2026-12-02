@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-import MercuryCore
+import ArielCore
 @testable import Mercury
 
 @MainActor

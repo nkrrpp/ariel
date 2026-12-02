@@ -1,5 +1,5 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 // MARK: - Models (Swift-native mirrors of the shared core types)
 
@@ -88,7 +88,7 @@ enum ManagedMessageContentSegment: Sendable, Equatable {
 // MARK: - Extractor (facade over the shared KMP core)
 
 /// Facade over the shared core's `ArtifactExtractor`
-/// (shared/mercury-core, AGENTS.md cross-platform rule): the extraction
+/// (shared/ariel-core, AGENTS.md cross-platform rule): the extraction
 /// grammar, canonicalization, and bounds are decided once for both clients.
 /// The previous hand-written Swift port (including its re-implementations of
 /// `java.net.URI` behavior) is gone; this file only converts types.
@@ -97,7 +97,7 @@ enum MediaDirectiveExtractor {
         messages: [MediaExtractionMessage],
         limits: ArtifactExtractionLimits = ArtifactExtractionLimits()
     ) -> [Artifact] {
-        MercuryCore.ArtifactExtractor.shared
+        ArielCore.ArtifactExtractor.shared
             .extract(texts: messages.map(\.text), limits: limits.core)
             .map(Artifact.init)
     }
@@ -120,10 +120,10 @@ enum MediaDirectiveExtractor {
         _ text: String,
         limits: ArtifactExtractionLimits = ArtifactExtractionLimits()
     ) -> [Artifact] {
-        MercuryCore.ArtifactExtractor.shared
+        ArielCore.ArtifactExtractor.shared
             .managedImageArtifacts(
                 text: text,
-                formatPolicy: MercuryCore.ManagedImageFormatPolicy.ios,
+                formatPolicy: ArielCore.ManagedImageFormatPolicy.ios,
                 limits: limits.core
             )
             .map(Artifact.init)
@@ -133,19 +133,19 @@ enum MediaDirectiveExtractor {
         _ text: String,
         limits: ArtifactExtractionLimits = ArtifactExtractionLimits()
     ) -> [ManagedMessageContentSegment] {
-        MercuryCore.ArtifactExtractor.shared
+        ArielCore.ArtifactExtractor.shared
             .orderedManagedImageSegments(
                 text: text,
-                formatPolicy: MercuryCore.ManagedImageFormatPolicy.ios,
+                formatPolicy: ArielCore.ManagedImageFormatPolicy.ios,
                 limits: limits.core
             )
             .compactMap { segment -> ManagedMessageContentSegment? in
-                if segment.kind == MercuryCore.ManagedImageContentSegmentKind.image,
+                if segment.kind == ArielCore.ManagedImageContentSegmentKind.image,
                    let source = segment.source,
                    let identity = segment.stableIdentity {
                     return .image(source: source, stableIdentity: identity)
                 }
-                if segment.kind == MercuryCore.ManagedImageContentSegmentKind.text,
+                if segment.kind == ArielCore.ManagedImageContentSegmentKind.text,
                    let text = segment.text {
                     return .text(text)
                 }
@@ -164,8 +164,8 @@ func extractArtifacts(
 // MARK: - Boundary conversions
 
 private extension ArtifactExtractionLimits {
-    var core: MercuryCore.ArtifactExtractionLimits {
-        MercuryCore.ArtifactExtractionLimits(
+    var core: ArielCore.ArtifactExtractionLimits {
+        ArielCore.ArtifactExtractionLimits(
             maxTranscriptChars: Int32(maxTranscriptChars),
             maxItems: Int32(maxItems),
             maxDisplayNameChars: Int32(maxDisplayNameChars),
@@ -176,14 +176,14 @@ private extension ArtifactExtractionLimits {
 }
 
 private extension Artifact {
-    init(_ core: MercuryCore.Artifact) {
+    init(_ core: ArielCore.Artifact) {
         self.init(
             stableIdentity: core.stableIdentity,
-            type: core.type == MercuryCore.ArtifactType.image
+            type: core.type == ArielCore.ArtifactType.image
                 ? .image
-                : (core.type == MercuryCore.ArtifactType.video ? .video
-                    : (core.type == MercuryCore.ArtifactType.audio ? .audio : .file)),
-            origin: core.origin == MercuryCore.ArtifactOrigin.managedpath ? .managedPath : .remoteURL,
+                : (core.type == ArielCore.ArtifactType.video ? .video
+                    : (core.type == ArielCore.ArtifactType.audio ? .audio : .file)),
+            origin: core.origin == ArielCore.ArtifactOrigin.managedpath ? .managedPath : .remoteURL,
             source: core.source,
             displayName: core.displayName
         )

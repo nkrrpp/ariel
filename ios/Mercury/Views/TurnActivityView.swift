@@ -1,5 +1,5 @@
 import SwiftUI
-import MercuryCore
+import ArielCore
 
 /// Quiet per-turn disclosure below the settled answer, not a persistent work card.
 struct TurnActivityView: View {

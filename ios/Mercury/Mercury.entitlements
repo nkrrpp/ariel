@@ -10,8 +10,8 @@
     </array>
     <key>keychain-access-groups</key>
     <array>
-        <string>$(AppIdentifierPrefix)com.unsupportedpastels.mercury</string>
-        <string>$(AppIdentifierPrefix)com.unsupportedpastels.mercury.preview</string>
+        <string>$(AppIdentifierPrefix)com.unsupportedpastels.ariel</string>
+        <string>$(AppIdentifierPrefix)com.unsupportedpastels.ariel.preview</string>
     </array>
 </dict>
 </plist>

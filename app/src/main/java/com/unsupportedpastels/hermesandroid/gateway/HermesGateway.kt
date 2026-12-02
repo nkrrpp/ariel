@@ -16,7 +16,7 @@ import com.unsupportedpastels.hermesandroid.connection.SessionSearchResult
 import com.unsupportedpastels.hermesandroid.gateway.ModelOptions
 import com.unsupportedpastels.hermesandroid.gateway.CurrentModelInfo
 import com.unsupportedpastels.hermesandroid.gateway.ModelCapabilities
-import com.unsupportedpastels.mercury.core.connection.ConnectionTransition
+import com.unsupportedpastels.ariel.core.connection.ConnectionTransition
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -113,7 +113,7 @@ data class ChatBillingNotice(
 
 /** Shared state plus its native projection; replaced atomically on transcript events. */
 data class TranscriptPresentation(
-    val state: com.unsupportedpastels.mercury.core.transcript.TranscriptSnapshot,
+    val state: com.unsupportedpastels.ariel.core.transcript.TranscriptSnapshot,
     val messages: List<ChatMessage>,
 )
 

@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// UI-facing state for Mercury Relay pairing and paired-target management.
+/// UI-facing state for Relay pairing and paired-target management.
 ///
 /// Deliberately separate from `AppModel`/`ConnectionController`: relay mode
 /// never touches the direct-server catalog, credentials, or connection phase,
@@ -117,7 +117,7 @@ final class RelayAppModel {
     static func pairingMessage(for error: Error) -> String {
         switch error as? RelayPairingError {
         case .malformedQR:
-            return "That code isn't a Mercury Relay pairing QR."
+            return "That code isn't a Relay pairing QR."
         case .unsupportedVersion:
             return "This pairing code needs a newer version of Mercury."
         case .missingRelayOrigin:

@@ -60,7 +60,7 @@ jobs:
 
       - name: Run the unit tests
         run: >-
-          ./gradlew testDebugUnitTest :shared:mercury-core:check --console=plain
+          ./gradlew testDebugUnitTest :shared:ariel-core:check --console=plain
 
       - name: Name the APK
         run: |

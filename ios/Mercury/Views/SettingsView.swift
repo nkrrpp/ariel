@@ -91,7 +91,7 @@ struct SettingsView: View {
                             Label("Remove this pairing from this phone", systemImage: "trash")
                         }
                     } header: {
-                        Text("Mercury Relay — \(target.displayLabel)")
+                        Text("Relay — \(target.displayLabel)")
                     } footer: {
                         Text("Disconnecting returns you to the connect screen and keeps the pairing. Removing deletes this phone's key for the host; the host still lists the device until you revoke it there.")
                     }

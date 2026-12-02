@@ -1,8 +1,8 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 /// Facade over the shared KMP core's ServerOriginPolicy
-/// (shared/mercury-core, AGENTS.md cross-platform rule): canonicalization,
+/// (shared/ariel-core, AGENTS.md cross-platform rule): canonicalization,
 /// the bare-host "Use HTTPS" rule, default-port elision, punycode, and the
 /// loopback/private classifier are decided once for both clients.
 enum ServerOrigin {
@@ -12,37 +12,37 @@ enum ServerOrigin {
     /// carries no scheme (an explicit scheme always wins). Default ports are
     /// elided. Returns `nil` for invalid input.
     static func normalize(_ input: String, useTls: Bool = true) -> String? {
-        let result = MercuryCore.ServerOriginPolicy.shared.canonicalize(input: input, useTls: useTls)
-        return (result as? MercuryCore.OriginParseResultValid)?.origin
+        let result = ArielCore.ServerOriginPolicy.shared.canonicalize(input: input, useTls: useTls)
+        return (result as? ArielCore.OriginParseResultValid)?.origin
     }
 
     /// The shared policy's reason when `input` is not a valid origin, or nil
     /// when it is valid. Surfaces the same wording Android shows, including
     /// the public plain-HTTP rejection, instead of a generic message.
     static func validationFailure(_ input: String, useTls: Bool = true) -> String? {
-        let result = MercuryCore.ServerOriginPolicy.shared.canonicalize(input: input, useTls: useTls)
-        return (result as? MercuryCore.OriginParseResultInvalid)?.reason
+        let result = ArielCore.ServerOriginPolicy.shared.canonicalize(input: input, useTls: useTls)
+        return (result as? ArielCore.OriginParseResultInvalid)?.reason
     }
 
     /// Converts an explicit HTTP(S) origin to the matching WebSocket scheme.
     static func webSocketValue(_ origin: String) -> String? {
-        MercuryCore.ServerOriginPolicy.shared.webSocketValue(origin: origin)
+        ArielCore.ServerOriginPolicy.shared.webSocketValue(origin: origin)
     }
 
     /// The host to show for an origin or dashboard URL in lists (shared
     /// display decision: no scheme, port, or path). Nil when there is no host.
     static func displayHost(_ originOrURL: String) -> String? {
-        MercuryCore.ServerOriginPolicy.shared.displayHost(originOrUrl: originOrURL)
+        ArielCore.ServerOriginPolicy.shared.displayHost(originOrUrl: originOrURL)
     }
 
     /// True when the host of a normalized origin is loopback or RFC1918-private.
     static func isLoopbackOrPrivate(_ origin: String) -> Bool {
-        MercuryCore.ServerOriginPolicy.shared.isLoopbackOrPrivate(origin: origin)
+        ArielCore.ServerOriginPolicy.shared.isLoopbackOrPrivate(origin: origin)
     }
 
     /// Cleartext HTTP is acceptable ONLY for loopback/RFC1918 hosts.
     static func allowsCleartextHTTP(_ origin: String) -> Bool {
-        MercuryCore.ServerOriginPolicy.shared.allowsCleartextHttp(origin: origin)
+        ArielCore.ServerOriginPolicy.shared.allowsCleartextHttp(origin: origin)
     }
 
     /// The pre-2026-08-30 normalization (no default-port elision, no

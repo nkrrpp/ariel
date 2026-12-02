@@ -36,7 +36,7 @@ import androidx.compose.ui.platform.testTag
 import com.unsupportedpastels.hermesandroid.app.ProcessRow
 import com.unsupportedpastels.hermesandroid.app.RunEventState
 import com.unsupportedpastels.hermesandroid.app.RunTodoItem
-import com.unsupportedpastels.mercury.core.activity.ActivityPresentationPolicy
+import com.unsupportedpastels.ariel.core.activity.ActivityPresentationPolicy
 import com.unsupportedpastels.hermesandroid.app.RunTodoStatus
 import com.unsupportedpastels.hermesandroid.app.RunToolRow
 import com.unsupportedpastels.hermesandroid.app.RunToolState

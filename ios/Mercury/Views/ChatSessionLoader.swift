@@ -1,5 +1,5 @@
 import SwiftUI
-import MercuryCore
+import ArielCore
 
 extension ChatView {
     // MARK: Open / resume
@@ -55,7 +55,7 @@ extension ChatView {
         }
         do {
             let fetched: [TranscriptMessage]
-            let recoveredProgress: MercuryCore.DurableProgress
+            let recoveredProgress: ArielCore.DurableProgress
             var relayPage: RelayTranscriptPage?
             if isRelay {
                 // Reads ride the live chat connection when one exists (it

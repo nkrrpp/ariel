@@ -1,5 +1,5 @@
 import XCTest
-import MercuryCore
+import ArielCore
 @testable import Mercury
 
 final class InternalCompletionNoticeTests: XCTestCase {

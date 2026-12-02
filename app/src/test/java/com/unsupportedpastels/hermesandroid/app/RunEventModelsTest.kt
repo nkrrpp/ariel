@@ -377,8 +377,8 @@ class RunEventModelsTest {
     @Test
     fun batchClarificationPresentsOneQuestionAtATimeUntilAllAreAnswered() {
         val questions = listOf(
-            com.unsupportedpastels.mercury.core.transcript.ClarifyQuestion("q0", "Target?", listOf("staging", "prod"), false),
-            com.unsupportedpastels.mercury.core.transcript.ClarifyQuestion("q1", "Regions?", listOf("eu", "us"), true),
+            com.unsupportedpastels.ariel.core.transcript.ClarifyQuestion("q0", "Target?", listOf("staging", "prod"), false),
+            com.unsupportedpastels.ariel.core.transcript.ClarifyQuestion("q1", "Regions?", listOf("eu", "us"), true),
         )
         val state = RunEventState().reduce(
             HermesChatEvent.ClarifyRequest(RuntimeSessionId("rt"), "rid", "Target?", listOf("staging", "prod"), false, questions),

@@ -1,5 +1,5 @@
 import XCTest
-import MercuryCore
+import ArielCore
 @testable import Mercury
 
 final class RelayRecoveryFixtureTests: XCTestCase {
@@ -16,7 +16,7 @@ final class RelayRecoveryFixtureTests: XCTestCase {
         XCTAssertFalse(cases.isEmpty)
         for item in cases {
             let name = try XCTUnwrap(item["name"] as? String)
-            let engine = MercuryCore.RelayLeaseRecoveryEngine(profile: try XCTUnwrap(item["profile"] as? String))
+            let engine = ArielCore.RelayLeaseRecoveryEngine(profile: try XCTUnwrap(item["profile"] as? String))
             var delivered = 0
             var failed = false
             do {
@@ -48,7 +48,7 @@ final class RelayRecoveryFixtureTests: XCTestCase {
         for item in cases {
             let name = try XCTUnwrap(item["name"] as? String)
             let profile = try XCTUnwrap(item["profile"] as? String)
-            let engine = MercuryCore.RelayLeaseRecoveryEngine(profile: profile)
+            let engine = ArielCore.RelayLeaseRecoveryEngine(profile: profile)
             let snapshot = try engine.initialize(raw: json(try XCTUnwrap(item["attached"])))
             var tasks = Mercury.BackgroundTasks()
             tasks.recover(snapshot: snapshot, durableID: try XCTUnwrap(item["durableId"] as? String),

@@ -1,18 +1,18 @@
 package com.unsupportedpastels.hermesandroid.relay
 
-import com.unsupportedpastels.mercury.core.relay.RelayPlatformCrypto
-import com.unsupportedpastels.mercury.core.relay.RelayCrypto
-import com.unsupportedpastels.mercury.core.relay.RelayFingerprint
-import com.unsupportedpastels.mercury.core.relay.RelayPairedTarget
-import com.unsupportedpastels.mercury.core.relay.RelayPairingAck
-import com.unsupportedpastels.mercury.core.relay.RelayApprovalProbe
-import com.unsupportedpastels.mercury.core.relay.RelayApprovalProbeResult
-import com.unsupportedpastels.mercury.core.relay.RelayPairingPayload
-import com.unsupportedpastels.mercury.core.relay.RelayProtocolException
-import com.unsupportedpastels.mercury.core.relay.RelayProtocolFailure
-import com.unsupportedpastels.mercury.core.relay.RelaySecureChannel
-import com.unsupportedpastels.mercury.core.relay.RelayTargetCodec
-import com.unsupportedpastels.mercury.core.relay.RelayTargetStatus
+import com.unsupportedpastels.ariel.core.relay.RelayPlatformCrypto
+import com.unsupportedpastels.ariel.core.relay.RelayCrypto
+import com.unsupportedpastels.ariel.core.relay.RelayFingerprint
+import com.unsupportedpastels.ariel.core.relay.RelayPairedTarget
+import com.unsupportedpastels.ariel.core.relay.RelayPairingAck
+import com.unsupportedpastels.ariel.core.relay.RelayApprovalProbe
+import com.unsupportedpastels.ariel.core.relay.RelayApprovalProbeResult
+import com.unsupportedpastels.ariel.core.relay.RelayPairingPayload
+import com.unsupportedpastels.ariel.core.relay.RelayProtocolException
+import com.unsupportedpastels.ariel.core.relay.RelayProtocolFailure
+import com.unsupportedpastels.ariel.core.relay.RelaySecureChannel
+import com.unsupportedpastels.ariel.core.relay.RelayTargetCodec
+import com.unsupportedpastels.ariel.core.relay.RelayTargetStatus
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -35,7 +35,7 @@ enum class RelayPairingFailure {
 
 class RelayPairingException(
     val failure: RelayPairingFailure,
-) : Exception("Mercury Relay pairing failed")
+) : Exception("Relay pairing failed")
 
 class RelayPairingCoordinator(
     private val socketFactory: RelayBinarySocketFactory,

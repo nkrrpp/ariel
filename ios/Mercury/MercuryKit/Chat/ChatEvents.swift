@@ -1,11 +1,11 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 // MARK: - Chat event hierarchy
 //
 // Direct port of Android's `HermesChatEvent` sealed hierarchy
 // (gateway/HermesChatGateway.kt). Field names camelCase; wire decoding lives
-// in the shared core (`MercuryCore.ChatEventDecoder`, bridged by
+// in the shared core (`ArielCore.ChatEventDecoder`, bridged by
 // TranscriptReducer) — this file is the typed surface only.
 
 enum UnsupportedBlockingKind: Sendable, Equatable {
@@ -85,7 +85,7 @@ enum ChatEvent: Sendable, Equatable {
     )
     case error(sessionID: String, message: String)
     case toolStart(sessionID: String, toolID: String, name: String, context: String?, historical: Bool = false)
-    case toolComplete(sessionID: String, toolID: String, name: String, summary: String?, progressSnapshot: MercuryCore.DurableProgress? = nil, historical: Bool = false)
+    case toolComplete(sessionID: String, toolID: String, name: String, summary: String?, progressSnapshot: ArielCore.DurableProgress? = nil, historical: Bool = false)
     case statusUpdate(sessionID: String, kind: String, text: String)
     /// A batch request carries `questions`; the top-level fields mirror the
     /// first question so single-question code paths keep working.

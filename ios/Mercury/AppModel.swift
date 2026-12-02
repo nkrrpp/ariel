@@ -32,7 +32,7 @@ final class AppModel {
     private(set) var connectionPhase: ConnectionPhase = .disconnected
     private(set) var serverOrigin: String?
 
-    /// Non-nil while the app is connected through Mercury Relay instead of a
+    /// Non-nil while the app is connected through Relay instead of a
     /// direct HTTPS origin. Relay mode reuses the normal connected UI; the
     /// origin-scoped REST features guard on `serverOrigin` and quietly stand
     /// down because it stays nil.
@@ -465,8 +465,8 @@ final class AppModel {
                 identity: StartupConnectionIdentity(kind: .relay, id: $0.id),
                 title: $0.displayLabel,
                 detail: $0.status == .approved
-                    ? "Mercury Relay · Ready"
-                    : "Mercury Relay · Waiting for host approval",
+                    ? "Relay · Ready"
+                    : "Relay · Waiting for host approval",
                 isUsable: $0.status == .approved,
                 isPendingRelay: $0.status != .approved
             )
@@ -1467,7 +1467,7 @@ final class AppModel {
         startupState = .chooseTarget(savedChoiceUnavailable: false)
     }
 
-    /// Connects through a paired, approved Mercury Relay target and enters
+    /// Connects through a paired, approved Relay target and enters
     /// the normal connected experience using the same owned task as startup.
     func connectRelay(_ target: RelayPairedTarget) async {
         markStartupInteraction()

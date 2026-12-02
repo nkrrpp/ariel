@@ -1,5 +1,5 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 /// Native owner for one prompt.submit admission attempt.
 ///
@@ -61,7 +61,7 @@ struct PromptSubmissionLifecycle: Sendable, Equatable {
         guard let currentAttempt, phase == .awaitingAcceptance else {
             return .ignored
         }
-        let decision = MercuryCore.PromptSubmissionPolicy.shared.onTerminalEvent(
+        let decision = ArielCore.PromptSubmissionPolicy.shared.onTerminalEvent(
             awaitingAcceptance: true
         )
         guard decision == .releasePending else { return .ignored }
@@ -77,7 +77,7 @@ struct PromptSubmissionLifecycle: Sendable, Equatable {
             return .stale
         }
 
-        let decision = MercuryCore.PromptSubmissionPolicy.shared.onAcknowledgement(
+        let decision = ArielCore.PromptSubmissionPolicy.shared.onAcknowledgement(
             authoritativeTerminal: phase == .terminalBeforeAcceptance,
             accepted: accepted
         )

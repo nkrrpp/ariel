@@ -12,7 +12,7 @@ final class RelayProtocolVectorTests: XCTestCase {
 
     private func fixtureJSON(named name: String) throws -> [String: Any] {
         let bundle = Bundle(for: Self.self)
-        // Bundled from shared/mercury-core/src/commonTest/resources/relay-protocol.
+        // Bundled from shared/ariel-core/src/commonTest/resources/relay-protocol.
         let url = bundle.url(forResource: name, withExtension: "json")
         let unwrapped = try XCTUnwrap(url, "missing fixture \(name).json")
         let object = try JSONSerialization.jsonObject(with: Data(contentsOf: unwrapped))

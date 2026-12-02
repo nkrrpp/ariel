@@ -632,7 +632,7 @@ class HermesChatGatewayTest {
 
         val fallback = HermesChatEvent.Error(
             RuntimeSessionId("runtime-1"),
-            com.unsupportedpastels.mercury.core.transcript.ChatEventDecoder.ERROR_MESSAGE_FALLBACK,
+            com.unsupportedpastels.ariel.core.transcript.ChatEventDecoder.ERROR_MESSAGE_FALLBACK,
         )
         assertEquals(
             listOf(fallback, fallback, fallback, HermesChatEvent.Error(RuntimeSessionId("runtime-1"), "boom")),

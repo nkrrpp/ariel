@@ -9,7 +9,7 @@ protocol OfflineCacheKeyProviding: Sendable {
 /// A random AES-256 key protected by the device Keychain. The cache files never
 /// contain key material, and this service is separate from token credentials.
 struct KeychainOfflineCacheKeyProvider: OfflineCacheKeyProviding {
-    private static let service = "com.unsupportedpastels.mercury.offline-cache-key"
+    private static let service = "com.unsupportedpastels.ariel.offline-cache-key"
     private static let account = "aes-gcm-v1"
 
     func loadOrCreateKey() throws -> Data {

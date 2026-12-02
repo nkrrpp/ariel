@@ -1,10 +1,10 @@
 package com.unsupportedpastels.hermesandroid.relay
 
-import com.unsupportedpastels.mercury.core.relay.RelayPlatformCrypto
-import com.unsupportedpastels.mercury.core.relay.RelayBase64
-import com.unsupportedpastels.mercury.core.relay.RelayCrypto
-import com.unsupportedpastels.mercury.core.relay.RelayPairedTarget
-import com.unsupportedpastels.mercury.core.relay.RelayTargetStatus
+import com.unsupportedpastels.ariel.core.relay.RelayPlatformCrypto
+import com.unsupportedpastels.ariel.core.relay.RelayBase64
+import com.unsupportedpastels.ariel.core.relay.RelayCrypto
+import com.unsupportedpastels.ariel.core.relay.RelayPairedTarget
+import com.unsupportedpastels.ariel.core.relay.RelayTargetStatus
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.advanceTimeBy

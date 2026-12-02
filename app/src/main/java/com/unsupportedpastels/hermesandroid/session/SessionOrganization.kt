@@ -3,8 +3,8 @@ package com.unsupportedpastels.hermesandroid.session
 import com.unsupportedpastels.hermesandroid.app.DurableSessionId
 import com.unsupportedpastels.hermesandroid.app.SessionSummary
 import com.unsupportedpastels.hermesandroid.connection.ServerOrigin
-import com.unsupportedpastels.mercury.core.sessions.SessionListFilterPolicy
-import com.unsupportedpastels.mercury.core.sessions.SessionListFilterSpec
+import com.unsupportedpastels.ariel.core.sessions.SessionListFilterPolicy
+import com.unsupportedpastels.ariel.core.sessions.SessionListFilterSpec
 
 const val MAX_SAVED_FILTERS_PER_SCOPE = 20
 const val MAX_SAVED_FILTER_SCOPES = 64

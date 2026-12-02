@@ -1,6 +1,6 @@
 import Foundation
 import CryptoKit
-import MercuryCore
+import ArielCore
 
 struct ManagedVideoUnavailable: Error {}
 struct ManagedVideoHTTPFailure: Error { let statusCode: Int }

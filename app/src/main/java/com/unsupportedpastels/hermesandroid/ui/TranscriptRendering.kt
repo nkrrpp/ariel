@@ -8,8 +8,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.material.icons.outlined.ChevronRight
-import com.unsupportedpastels.mercury.core.transcript.FoldedTranscriptEntry
-import com.unsupportedpastels.mercury.core.transcript.TranscriptRow
+import com.unsupportedpastels.ariel.core.transcript.FoldedTranscriptEntry
+import com.unsupportedpastels.ariel.core.transcript.TranscriptRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,7 +49,7 @@ import com.unsupportedpastels.hermesandroid.gateway.ChatMessage
 import com.unsupportedpastels.hermesandroid.gateway.ChatSessionSnapshot
 import com.unsupportedpastels.hermesandroid.files.ManagedVideoMedia
 import com.unsupportedpastels.hermesandroid.theme.LocalHermesSemanticColors
-import com.unsupportedpastels.mercury.core.transcript.TranscriptPresentationPolicy
+import com.unsupportedpastels.ariel.core.transcript.TranscriptPresentationPolicy
 
 /** Native identities and payloads retained around the shared turn policy. */
 internal sealed interface FoldedEntry {
@@ -67,7 +67,7 @@ internal fun foldTranscriptTurns(messages: List<ChatMessage>, turnActive: Boolea
             completed = !message.isStreaming, reasoningText = message.reasoningText,
             displayKind = message.displayKind)
     }
-    val folded = com.unsupportedpastels.mercury.core.transcript.foldTranscriptTurns(rows, turnActive)
+    val folded = com.unsupportedpastels.ariel.core.transcript.foldTranscriptTurns(rows, turnActive)
     return folded.mapIndexed { position, entry ->
         when (entry) {
             is FoldedTranscriptEntry.Message ->
@@ -164,7 +164,7 @@ internal fun TurnActivityGroup(
                                         innerExpanded, { innerExpanded = !innerExpanded })
                                 }
                                 if (group.message.text.isNotBlank()) {
-                                    if (com.unsupportedpastels.mercury.core.transcript.InternalCompletionNotice.isNotice(
+                                    if (com.unsupportedpastels.ariel.core.transcript.InternalCompletionNotice.isNotice(
                                             group.message.role.name.lowercase(), group.message.text, group.message.displayKind)) {
                                         androidx.compose.foundation.text.selection.SelectionContainer {
                                             Text(group.message.text, style = MaterialTheme.typography.bodySmall,
@@ -239,7 +239,7 @@ internal fun transcriptEntryKey(entry: TranscriptEntry, chat: ChatSessionSnapsho
 
 /**
  * Fold a flat transcript into renderable entries using the shared engine's
- * grouping decision (`coalesceTranscriptEntries` in mercury-core): adjacent
+ * grouping decision (`coalesceTranscriptEntries` in ariel-core): adjacent
  * tool messages collapse into one [TranscriptEntry.ToolRun], and reasoning-only
  * assistant steps followed by tool runs collapse into one
  * [TranscriptEntry.WorkBurst]. Original message indices are preserved so
@@ -249,7 +249,7 @@ internal fun transcriptEntryKey(entry: TranscriptEntry, chat: ChatSessionSnapsho
  */
 internal fun coalesceTranscriptEntries(messages: List<ChatMessage>, withinTurnActivity: Boolean = false): List<TranscriptEntry> {
     val rows = messages.mapIndexed { index, message ->
-        com.unsupportedpastels.mercury.core.transcript.TranscriptRow(
+        com.unsupportedpastels.ariel.core.transcript.TranscriptRow(
             id = index.toLong(),
             role = message.role.name.lowercase(),
             text = message.text,
@@ -257,20 +257,20 @@ internal fun coalesceTranscriptEntries(messages: List<ChatMessage>, withinTurnAc
             reasoningText = message.reasoningText,
         )
     }
-    fun indexed(row: com.unsupportedpastels.mercury.core.transcript.TranscriptRow) =
+    fun indexed(row: com.unsupportedpastels.ariel.core.transcript.TranscriptRow) =
         IndexedChatMessage(row.id.toInt(), messages[row.id.toInt()])
     val entries = if (withinTurnActivity) {
-        com.unsupportedpastels.mercury.core.transcript.activityTranscriptEntries(rows)
+        com.unsupportedpastels.ariel.core.transcript.activityTranscriptEntries(rows)
     } else {
-        com.unsupportedpastels.mercury.core.transcript.coalesceTranscriptEntries(rows)
+        com.unsupportedpastels.ariel.core.transcript.coalesceTranscriptEntries(rows)
     }
     return entries.map { entry ->
         when (entry) {
-            is com.unsupportedpastels.mercury.core.transcript.TranscriptEntry.Message ->
+            is com.unsupportedpastels.ariel.core.transcript.TranscriptEntry.Message ->
                 TranscriptEntry.Single(entry.row.id.toInt(), messages[entry.row.id.toInt()])
-            is com.unsupportedpastels.mercury.core.transcript.TranscriptEntry.ToolRun ->
+            is com.unsupportedpastels.ariel.core.transcript.TranscriptEntry.ToolRun ->
                 TranscriptEntry.ToolRun(entry.rows.map(::indexed))
-            is com.unsupportedpastels.mercury.core.transcript.TranscriptEntry.WorkBurst ->
+            is com.unsupportedpastels.ariel.core.transcript.TranscriptEntry.WorkBurst ->
                 TranscriptEntry.WorkBurst(entry.reasoning.map(::indexed), entry.tools.map(::indexed))
         }
     }
@@ -287,7 +287,7 @@ internal fun missingFinalResponseNotice(
     parentTurnSending: Boolean,
 ): String? {
     val rows = messages.mapIndexed { index, message ->
-        com.unsupportedpastels.mercury.core.transcript.TranscriptRow(
+        com.unsupportedpastels.ariel.core.transcript.TranscriptRow(
             id = index.toLong(),
             role = message.role.name.lowercase(),
             text = message.text,

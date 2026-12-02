@@ -1,5 +1,5 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 /// Thrown when a response body exceeds the 64 KiB safety cap.
 struct ResponseTooLargeError: Error {}
@@ -192,16 +192,16 @@ final class HermesHTTPClient {
     }
 
     private static func isCanonicalManagedPath(_ path: String) -> Bool {
-        MercuryCore.ManagedImagePolicy.shared.isManagedImagePath(
+        ArielCore.ManagedImagePolicy.shared.isManagedImagePath(
             path: path,
-            formatPolicy: MercuryCore.ManagedImageFormatPolicy.ios
+            formatPolicy: ArielCore.ManagedImageFormatPolicy.ios
         )
     }
 
     /// Video uses the same origin-scoped credentials, but a bounded disk stream
     /// rather than the JSON/Data transport. AVKit receives only the resulting file.
     func downloadManagedVideo(path: String, profile: String) async throws -> ManagedVideoFile {
-        guard MercuryCore.ManagedVideoPolicy.shared.isManagedVideoPath(path: path),
+        guard ArielCore.ManagedVideoPolicy.shared.isManagedVideoPath(path: path),
               ServerOrigin.normalize(origin) == origin else { throw URLError(.badURL) }
         var components = try urlComponents(path: "/api/files/download")
         components.queryItems = [URLQueryItem(name: "path", value: path)]

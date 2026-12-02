@@ -22,8 +22,8 @@ import com.unsupportedpastels.hermesandroid.MainActivity
 import com.unsupportedpastels.hermesandroid.relay.EncryptedRelayTargetStore
 import com.unsupportedpastels.hermesandroid.relay.RelayPairingCoordinator
 import com.unsupportedpastels.hermesandroid.relay.TlsRelayBinarySocketFactory
-import com.unsupportedpastels.mercury.core.relay.RelayPairingPayload
-import com.unsupportedpastels.mercury.core.relay.RelayTargetStatus
+import com.unsupportedpastels.ariel.core.relay.RelayPairingPayload
+import com.unsupportedpastels.ariel.core.relay.RelayTargetStatus
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
@@ -49,7 +49,7 @@ import org.junit.runner.RunWith
 import java.util.UUID
 
 /**
- * Opt-in folder journey against one isolated, real Mercury Relay host.
+ * Opt-in folder journey against one isolated, real Relay host.
  *
  * The pairing offer and CA are installed into the app sandbox by the QA
  * controller. The test performs the real Noise pairing, approves only the

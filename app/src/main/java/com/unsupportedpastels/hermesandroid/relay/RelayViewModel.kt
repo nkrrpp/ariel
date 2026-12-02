@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.unsupportedpastels.mercury.core.relay.RelayPairedTarget
+import com.unsupportedpastels.ariel.core.relay.RelayPairedTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -126,7 +126,7 @@ class RelayViewModel(
     }
 
     private fun pairingMessage(error: Exception): String = when ((error as? RelayPairingException)?.failure) {
-        RelayPairingFailure.MalformedQr -> "That code isn't a Mercury Relay pairing QR."
+        RelayPairingFailure.MalformedQr -> "That code isn't a Relay pairing QR."
         RelayPairingFailure.UnsupportedVersion -> "This pairing code needs a newer version of Ariel."
         RelayPairingFailure.MissingRelayOrigin -> "The host has no relay address configured. Create a new code after configuring it."
         RelayPairingFailure.ExpiredOffer -> "That pairing code has expired. Create a fresh one on the host."

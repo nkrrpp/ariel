@@ -1,10 +1,10 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 // MARK: - Transcript state machine (facade over the shared KMP core)
 //
 // The transcript reduction rules live in the shared core's TranscriptEngine
-// (shared/mercury-core, the AGENTS.md cross-platform rule). This file
+// (shared/ariel-core, the AGENTS.md cross-platform rule). This file
 // keeps the exact pre-existing Swift value-type API — ChatView, the sheets,
 // and the 57-test TranscriptReducerTests suite are unchanged — while every
 // decision is delegated to the engine's immutable snapshots. The parity
@@ -52,7 +52,7 @@ struct TranscriptState: Sendable, Equatable {
             self.displayKind = displayKind
         }
 
-        init(_ core: MercuryCore.TranscriptRow) {
+        init(_ core: ArielCore.TranscriptRow) {
             self.init(
                 coreID: core.id,
                 role: core.role,
@@ -63,8 +63,8 @@ struct TranscriptState: Sendable, Equatable {
             )
         }
 
-        var core: MercuryCore.TranscriptRow {
-            MercuryCore.TranscriptRow(
+        var core: ArielCore.TranscriptRow {
+            ArielCore.TranscriptRow(
                 id: coreID, role: role, text: text, completed: completed,
                 toolName: toolName, reasoningText: reasoningText, displayKind: displayKind
             )
@@ -78,8 +78,8 @@ struct TranscriptState: Sendable, Equatable {
         var reasoningText: String = ""
         var displayKind: String? = nil
 
-        var core: MercuryCore.RestoredMessage {
-            MercuryCore.RestoredMessage(
+        var core: ArielCore.RestoredMessage {
+            ArielCore.RestoredMessage(
                 role: role, content: content, toolName: toolName, reasoningText: reasoningText,
                 displayKind: displayKind
             )
@@ -101,14 +101,14 @@ struct TranscriptState: Sendable, Equatable {
         var state: ToolRowState
     }
 
-    static let maxToolRows = Int(MercuryCore.TranscriptEngine.shared.MAX_TOOL_ROWS)
-    static let maxToolFieldLength = Int(MercuryCore.TranscriptEngine.shared.MAX_TOOL_FIELD_LENGTH)
-    static let maxToolDetailLength = Int(MercuryCore.TranscriptEngine.shared.MAX_TOOL_DETAIL_LENGTH)
+    static let maxToolRows = Int(ArielCore.TranscriptEngine.shared.MAX_TOOL_ROWS)
+    static let maxToolFieldLength = Int(ArielCore.TranscriptEngine.shared.MAX_TOOL_FIELD_LENGTH)
+    static let maxToolDetailLength = Int(ArielCore.TranscriptEngine.shared.MAX_TOOL_DETAIL_LENGTH)
 
-    static let interruptSentinelPrefix = MercuryCore.InterruptSentinel.shared.PREFIX
+    static let interruptSentinelPrefix = ArielCore.InterruptSentinel.shared.PREFIX
 
     static func isInterruptSentinel(_ text: String) -> Bool {
-        MercuryCore.InterruptSentinel.shared.isInterruptSentinel(text: text)
+        ArielCore.InterruptSentinel.shared.isInterruptSentinel(text: text)
     }
 
     // MARK: Pending interaction
@@ -120,7 +120,7 @@ struct TranscriptState: Sendable, Equatable {
 
     // MARK: Core snapshot
 
-    private var core: MercuryCore.TranscriptSnapshot
+    private var core: ArielCore.TranscriptSnapshot
     /// The original Swift event backing `pendingRequest`, kept alongside the
     /// engine's decision so sheets receive the event unchanged.
     private var pendingSwiftRequest: PendingRequest?
@@ -142,14 +142,14 @@ struct TranscriptState: Sendable, Equatable {
     var rows: [Row] { core.rows.map(Row.init) }
     var lastError: String? { core.lastError }
     var pendingRequest: PendingRequest? { pendingSwiftRequest }
-    var pendingRequestSnapshot: MercuryCore.PendingTranscriptRequest? { core.pendingRequest }
+    var pendingRequestSnapshot: ArielCore.PendingTranscriptRequest? { core.pendingRequest }
 
-    func matchesPendingRequest(_ expected: MercuryCore.PendingTranscriptRequest?) -> Bool {
-        MercuryCore.TranscriptEngine.shared.matchesPendingRequest(state: core, expected: expected)
+    func matchesPendingRequest(_ expected: ArielCore.PendingTranscriptRequest?) -> Bool {
+        ArielCore.TranscriptEngine.shared.matchesPendingRequest(state: core, expected: expected)
     }
 
-    mutating func resolvePendingRequest(_ expected: MercuryCore.PendingTranscriptRequest?) {
-        core = MercuryCore.TranscriptEngine.shared.resolvePendingRequest(state: core, expected: expected)
+    mutating func resolvePendingRequest(_ expected: ArielCore.PendingTranscriptRequest?) {
+        core = ArielCore.TranscriptEngine.shared.resolvePendingRequest(state: core, expected: expected)
         if core.pendingRequest == nil { pendingSwiftRequest = nil }
     }
     var adoptedTitle: String? { core.adoptedTitle }
@@ -164,13 +164,13 @@ struct TranscriptState: Sendable, Equatable {
                 name: tool.name,
                 context: tool.context,
                 summary: tool.summary,
-                state: tool.state == MercuryCore.ToolRowState.running ? .running : .completed
+                state: tool.state == ArielCore.ToolRowState.running ? .running : .completed
             )
         }
     }
 
     init(isNewSession: Bool = false) {
-        core = MercuryCore.TranscriptEngine.shared.initial(isNewSession: isNewSession)
+        core = ArielCore.TranscriptEngine.shared.initial(isNewSession: isNewSession)
     }
 
     static func == (lhs: TranscriptState, rhs: TranscriptState) -> Bool {
@@ -181,7 +181,7 @@ struct TranscriptState: Sendable, Equatable {
 
     mutating func apply(_ event: ChatEvent) {
         guard let coreEvent = event.core else { return }
-        core = MercuryCore.TranscriptEngine.shared.apply(state: core, event: coreEvent)
+        core = ArielCore.TranscriptEngine.shared.apply(state: core, event: coreEvent)
         switch event {
         case .approvalRequest:
             pendingSwiftRequest = .approval(event)
@@ -207,7 +207,7 @@ struct TranscriptState: Sendable, Equatable {
     }
 
     mutating func loadTranscript(_ messages: [RestoredMessage]) {
-        core = MercuryCore.TranscriptEngine.shared.loadTranscript(
+        core = ArielCore.TranscriptEngine.shared.loadTranscript(
             state: core, messages: messages.map(\.core)
         )
     }
@@ -217,7 +217,7 @@ struct TranscriptState: Sendable, Equatable {
         _ messages: [RestoredMessage],
         turnWasActive: Bool
     ) -> Bool {
-        let result = MercuryCore.TranscriptEngine.shared.reconcileForegroundTranscript(
+        let result = ArielCore.TranscriptEngine.shared.reconcileForegroundTranscript(
             state: core, messages: messages.map(\.core), turnWasActive: turnWasActive
         )
         core = result.state
@@ -225,23 +225,23 @@ struct TranscriptState: Sendable, Equatable {
     }
 
     mutating func prependHistory(_ messages: [RestoredMessage]) {
-        core = MercuryCore.TranscriptEngine.shared.prependHistory(
+        core = ArielCore.TranscriptEngine.shared.prependHistory(
             state: core, messages: messages.map(\.core)
         )
     }
 
     mutating func ensureInflightAssistantRow(text: String, completed: Bool) {
-        core = MercuryCore.TranscriptEngine.shared.ensureInflightAssistantRow(
+        core = ArielCore.TranscriptEngine.shared.ensureInflightAssistantRow(
             state: core, text: text, completed: completed
         )
     }
 
     mutating func finishStreamingAssistant() {
-        core = MercuryCore.TranscriptEngine.shared.finishStreamingAssistant(state: core)
+        core = ArielCore.TranscriptEngine.shared.finishStreamingAssistant(state: core)
     }
 
     mutating func appendUserMessage(_ text: String) {
-        core = MercuryCore.TranscriptEngine.shared.appendUserMessage(state: core, text: text)
+        core = ArielCore.TranscriptEngine.shared.appendUserMessage(state: core, text: text)
     }
 }
 
@@ -269,15 +269,15 @@ enum TranscriptEntry: Identifiable, Equatable {
 
 func coalesceTranscriptEntries(_ rows: [TranscriptState.Row], withinTurnActivity: Bool = false) -> [TranscriptEntry] {
     let entries = withinTurnActivity
-        ? MercuryCore.ActivityTranscriptEntriesKt.activityTranscriptEntries(rows: rows.map(\.core))
-        : MercuryCore.TranscriptEngineKt.coalesceTranscriptEntries(rows: rows.map(\.core))
+        ? ArielCore.ActivityTranscriptEntriesKt.activityTranscriptEntries(rows: rows.map(\.core))
+        : ArielCore.TranscriptEngineKt.coalesceTranscriptEntries(rows: rows.map(\.core))
     return entries.compactMap { entry -> TranscriptEntry? in
             switch entry {
-            case let message as MercuryCore.TranscriptEntryMessage:
+            case let message as ArielCore.TranscriptEntryMessage:
                 return .message(TranscriptState.Row(message.row))
-            case let toolRun as MercuryCore.TranscriptEntryToolRun:
+            case let toolRun as ArielCore.TranscriptEntryToolRun:
                 return .toolRun(toolRun.rows.map(TranscriptState.Row.init))
-            case let burst as MercuryCore.TranscriptEntryWorkBurst:
+            case let burst as ArielCore.TranscriptEntryWorkBurst:
                 return .workBurst(
                     reasoning: burst.reasoning.map(TranscriptState.Row.init),
                     tools: burst.tools.map(TranscriptState.Row.init)
@@ -297,7 +297,7 @@ func missingFinalResponseNotice(
     activeChildCount: Int,
     parentTurnSending: Bool
 ) -> String? {
-    MercuryCore.TranscriptPresentationPolicy.shared.missingFinalResponseNotice(
+    ArielCore.TranscriptPresentationPolicy.shared.missingFinalResponseNotice(
         rows: rows.map(\.core),
         activeChildCount: Int32(activeChildCount),
         parentTurnSending: parentTurnSending
@@ -307,64 +307,64 @@ func missingFinalResponseNotice(
 // MARK: - Event conversion (Swift -> shared core)
 
 private extension ChatEvent {
-    var core: MercuryCore.ChatEvent? {
+    var core: ArielCore.ChatEvent? {
         switch self {
         case .messageStart(let sessionID, let text):
-            return MercuryCore.ChatEventMessageStart(sessionId: sessionID, text: text)
+            return ArielCore.ChatEventMessageStart(sessionId: sessionID, text: text)
         case .messageDelta(let sessionID, let text):
-            return MercuryCore.ChatEventMessageDelta(sessionId: sessionID, text: text)
+            return ArielCore.ChatEventMessageDelta(sessionId: sessionID, text: text)
         case .messageComplete(let sessionID, let text, let status, let error, let reasoning,
                               let warning, let failureReason, let recoverable, let billing):
-            return MercuryCore.ChatEventMessageComplete(
+            return ArielCore.ChatEventMessageComplete(
                 sessionId: sessionID, text: text, status: status, error: error,
                 reasoning: reasoning, warning: warning, failureReason: failureReason,
                 recoverable: recoverable,
                 billing: billing.map {
-                    MercuryCore.BillingInfo(
+                    ArielCore.BillingInfo(
                         provider: $0.provider, billingUrl: $0.billingURL,
                         isNous: $0.isNous, message: $0.message
                     )
                 }
             )
         case .reasoningDelta(let sessionID, let text, let replace):
-            return MercuryCore.ChatEventReasoningDelta(sessionId: sessionID, text: text, replace: replace)
+            return ArielCore.ChatEventReasoningDelta(sessionId: sessionID, text: text, replace: replace)
         case .messageInterim(let sessionID, let text, let alreadyStreamed):
-            return MercuryCore.ChatEventMessageInterim(
+            return ArielCore.ChatEventMessageInterim(
                 sessionId: sessionID, text: text, alreadyStreamed: alreadyStreamed
             )
         case .toolGenerating(let sessionID, let name):
-            return MercuryCore.ChatEventToolGenerating(sessionId: sessionID, name: name)
+            return ArielCore.ChatEventToolGenerating(sessionId: sessionID, name: name)
         case .sessionTitle(let sessionID, let title):
-            return MercuryCore.ChatEventSessionTitle(sessionId: sessionID, title: title)
+            return ArielCore.ChatEventSessionTitle(sessionId: sessionID, title: title)
         case .error(let sessionID, let message):
-            return MercuryCore.ChatEventError(sessionId: sessionID, message: message)
+            return ArielCore.ChatEventError(sessionId: sessionID, message: message)
         case .toolStart(let sessionID, let toolID, let name, let context, _):
-            return MercuryCore.ChatEventToolStart(
+            return ArielCore.ChatEventToolStart(
                 sessionId: sessionID, toolId: toolID, name: name, context: context
             )
         case .toolComplete(let sessionID, let toolID, let name, let summary, _, _):
-            return MercuryCore.ChatEventToolComplete(
+            return ArielCore.ChatEventToolComplete(
                 sessionId: sessionID, toolId: toolID, name: name, summary: summary
             )
         case .statusUpdate(let sessionID, let kind, let text):
-            return MercuryCore.ChatEventStatusUpdate(sessionId: sessionID, kind: kind, text: text)
+            return ArielCore.ChatEventStatusUpdate(sessionId: sessionID, kind: kind, text: text)
         case .clarifyRequest(let sessionID, let requestID, let question, let choices, let multiSelect, let questions):
-            return MercuryCore.ChatEventClarifyRequest(
+            return ArielCore.ChatEventClarifyRequest(
                 sessionId: sessionID, requestId: requestID, question: question,
                 choices: choices, multiSelect: multiSelect,
                 questions: questions.map {
-                    MercuryCore.ClarifyQuestion(qid: $0.qid, question: $0.question, choices: $0.choices, multiSelect: $0.multiSelect)
+                    ArielCore.ClarifyQuestion(qid: $0.qid, question: $0.question, choices: $0.choices, multiSelect: $0.multiSelect)
                 }
             )
         case .clarifyExpire(let sessionID, let requestID):
-            return MercuryCore.ChatEventClarifyExpire(sessionId: sessionID, requestId: requestID)
+            return ArielCore.ChatEventClarifyExpire(sessionId: sessionID, requestId: requestID)
         case .approvalRequest(let sessionID, let requestID, let command, let description, let choices):
-            return MercuryCore.ChatEventApprovalRequest(
+            return ArielCore.ChatEventApprovalRequest(
                 sessionId: sessionID, requestId: requestID, command: command,
                 description: description, choices: choices
             )
         case .approvalExpire(let sessionID, let requestID):
-            return MercuryCore.ChatEventApprovalExpire(sessionId: sessionID, requestId: requestID)
+            return ArielCore.ChatEventApprovalExpire(sessionId: sessionID, requestId: requestID)
         case .backgroundTask, .sessionInfo, .unsupportedBlockingRequest, .unsupportedBlockingExpire:
             // Not modeled by the shared engine; no state change.
             return nil

@@ -2,7 +2,7 @@ package com.unsupportedpastels.hermesandroid.relay
 
 import com.unsupportedpastels.hermesandroid.gateway.*
 
-/** Native ID/JSON adapter only; all provenance and reconciliation lives in MercuryCore. */
+/** Native ID/JSON adapter only; all provenance and reconciliation lives in ArielCore. */
 internal fun BackgroundTasks.recoverRelayTasks(
     snapshot: RelayLeaseSnapshot,
     durableId: String,

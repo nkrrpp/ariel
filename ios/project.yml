@@ -9,7 +9,7 @@ settings:
   base:
     SWIFT_VERSION: "5.10"
     CODE_SIGN_STYLE: Automatic
-    MERCURY_APP_GROUP_IDENTIFIER: group.com.unsupportedpastels.mercury
+    MERCURY_APP_GROUP_IDENTIFIER: group.com.unsupportedpastels.ariel
     # Version story mirrors Android (versionName / versionCode in
     # app/build.gradle.kts). Applied project-wide so the app and its embedded
     # extensions always carry the same CFBundleShortVersionString and build
@@ -21,7 +21,7 @@ settings:
 # One producer shared by app, PreviewKit and extension. Never depend on the
 # app's build phases: the app itself depends on both notification targets.
 aggregateTargets:
-  MercuryCoreBuild:
+  ArielCoreBuild:
     targets: []
     settings:
       base:
@@ -30,30 +30,30 @@ aggregateTargets:
         IPHONEOS_DEPLOYMENT_TARGET: "17.0"
         USER_SCRIPT_SANDBOXING: NO
     buildScripts:
-      - name: Build MercuryCore KMP framework
+      - name: Build ArielCore KMP framework
         basedOnDependencyAnalysis: false
         outputFiles:
-          - $(BUILT_PRODUCTS_DIR)/MercuryCore.framework/MercuryCore
-          - $(BUILT_PRODUCTS_DIR)/MercuryCore.framework/Headers/MercuryCore.h
-          - $(BUILT_PRODUCTS_DIR)/MercuryCore.framework/Modules/module.modulemap
+          - $(BUILT_PRODUCTS_DIR)/ArielCore.framework/ArielCore
+          - $(BUILT_PRODUCTS_DIR)/ArielCore.framework/Headers/ArielCore.h
+          - $(BUILT_PRODUCTS_DIR)/ArielCore.framework/Modules/module.modulemap
         script: |
           set -eu
           # Static KMP frameworks must be linked, not embedded or signed.
           if ! command -v java >/dev/null 2>&1 && [ -z "${JAVA_HOME:-}" ]; then
-            echo "error: building MercuryCore requires a JDK (brew install openjdk@17)"
+            echo "error: building ArielCore requires a JDK (brew install openjdk@17)"
             exit 1
           fi
           case "$SDK_NAME" in
             iphonesimulator*) KT_TARGET=IosSimulatorArm64; KT_DIR=iosSimulatorArm64 ;;
             iphoneos*)        KT_TARGET=IosArm64;          KT_DIR=iosArm64 ;;
-            *) echo "error: unsupported SDK_NAME=$SDK_NAME for MercuryCore"; exit 1 ;;
+            *) echo "error: unsupported SDK_NAME=$SDK_NAME for ArielCore"; exit 1 ;;
           esac
           CONF_LC=$(printf %s "$CONFIGURATION" | tr '[:upper:]' '[:lower:]')
           cd "$SRCROOT/.."
-          ./gradlew ":shared:mercury-core:link${CONFIGURATION}Framework${KT_TARGET}"
+          ./gradlew ":shared:ariel-core:link${CONFIGURATION}Framework${KT_TARGET}"
           # Stage into this Xcode build's products, never a previous app build.
           mkdir -p "$BUILT_PRODUCTS_DIR"
-          rsync -a --delete "$SRCROOT/../shared/mercury-core/build/bin/$KT_DIR/${CONF_LC}Framework/MercuryCore.framework" "$BUILT_PRODUCTS_DIR/"
+          rsync -a --delete "$SRCROOT/../shared/ariel-core/build/bin/$KT_DIR/${CONF_LC}Framework/ArielCore.framework" "$BUILT_PRODUCTS_DIR/"
 
 targets:
   MercuryNotificationPreviewKit:
@@ -62,16 +62,16 @@ targets:
     sources:
       - MercuryNotificationPreviewKit
     dependencies:
-      - target: MercuryCoreBuild
+      - target: ArielCoreBuild
     settings:
       base:
         # A static adapter avoids a second Kotlin runtime inside a dynamic
-        # PreviewKit alongside the app's own static MercuryCore linkage.
+        # PreviewKit alongside the app's own static ArielCore linkage.
         MACH_O_TYPE: staticlib
         APPLICATION_EXTENSION_API_ONLY: YES
         FRAMEWORK_SEARCH_PATHS: $(inherited) $(BUILT_PRODUCTS_DIR)
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: com.unsupportedpastels.mercury.notificationpreviewkit
+        PRODUCT_BUNDLE_IDENTIFIER: com.unsupportedpastels.ariel.notificationpreviewkit
 
   MercuryShareKit:
     type: framework
@@ -81,7 +81,7 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: com.unsupportedpastels.mercury.sharekit
+        PRODUCT_BUNDLE_IDENTIFIER: com.unsupportedpastels.ariel.sharekit
 
   Mercury:
     type: application
@@ -92,7 +92,7 @@ targets:
     dependencies:
       - target: MercuryNotificationPreviewKit
         embed: false
-      - sdk: MercuryCore.framework
+      - sdk: ArielCore.framework
         embed: false
       - target: MercuryNotificationService
         embed: true
@@ -101,10 +101,10 @@ targets:
         embed: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.unsupportedpastels.mercury
+        PRODUCT_BUNDLE_IDENTIFIER: com.unsupportedpastels.ariel
         CODE_SIGN_ENTITLEMENTS: Mercury/Mercury.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        # Produced by MercuryCoreBuild before PreviewKit or app compilation.
+        # Produced by ArielCoreBuild before PreviewKit or app compilation.
         FRAMEWORK_SEARCH_PATHS: $(inherited) $(BUILT_PRODUCTS_DIR)
       configs:
         Debug:
@@ -132,10 +132,10 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSMicrophoneUsageDescription: Mercury uses the microphone only while you dictate a message draft.
         NSSpeechRecognitionUsageDescription: Mercury uses speech recognition to place dictated words into your message draft.
-        NSCameraUsageDescription: Mercury uses the camera only to scan a Mercury Relay pairing QR code.
+        NSCameraUsageDescription: Mercury uses the camera only to scan a Relay pairing QR code.
         MercuryAppGroupIdentifier: $(MERCURY_APP_GROUP_IDENTIFIER)
-        MercuryPrivateKeychainAccessGroup: $(AppIdentifierPrefix)com.unsupportedpastels.mercury
-        MercuryPreviewKeychainAccessGroup: $(AppIdentifierPrefix)com.unsupportedpastels.mercury.preview
+        MercuryPrivateKeychainAccessGroup: $(AppIdentifierPrefix)com.unsupportedpastels.ariel
+        MercuryPreviewKeychainAccessGroup: $(AppIdentifierPrefix)com.unsupportedpastels.ariel.preview
         MercuryAPNSEnvironment: $(MERCURY_PUSH_ENVIRONMENT)
         # Plain-HTTP is a supported configuration for LAN self-hosted servers
         # (the "Use HTTPS" checkbox off). Scoped ATS exception: local
@@ -147,11 +147,11 @@ targets:
         UIBackgroundModes:
           - fetch
         BGTaskSchedulerPermittedIdentifiers:
-          - com.unsupportedpastels.mercury.reconcile
+          - com.unsupportedpastels.ariel.reconcile
         # Visible APNs alerts do not require silent/background execution.
         # Canonical session deep links (notification taps).
         CFBundleURLTypes:
-          - CFBundleURLName: com.unsupportedpastels.mercury.session
+          - CFBundleURLName: com.unsupportedpastels.ariel.session
             CFBundleURLSchemes:
               - mercury
 
@@ -164,7 +164,7 @@ targets:
       - target: MercuryShareKit
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.unsupportedpastels.mercury.share
+        PRODUCT_BUNDLE_IDENTIFIER: com.unsupportedpastels.ariel.share
         CODE_SIGN_ENTITLEMENTS: MercuryShare/MercuryShare.entitlements
     info:
       path: MercuryShare/Info.plist
@@ -173,7 +173,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         MercuryAppGroupIdentifier: $(MERCURY_APP_GROUP_IDENTIFIER)
-        MercuryPreviewKeychainAccessGroup: $(AppIdentifierPrefix)com.unsupportedpastels.mercury.preview
+        MercuryPreviewKeychainAccessGroup: $(AppIdentifierPrefix)com.unsupportedpastels.ariel.preview
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
@@ -191,13 +191,13 @@ targets:
     dependencies:
       - target: MercuryNotificationPreviewKit
         embed: false
-      - sdk: MercuryCore.framework
+      - sdk: ArielCore.framework
         embed: false
     settings:
       base:
         APPLICATION_EXTENSION_API_ONLY: YES
         FRAMEWORK_SEARCH_PATHS: $(inherited) $(BUILT_PRODUCTS_DIR)
-        PRODUCT_BUNDLE_IDENTIFIER: com.unsupportedpastels.mercury.notification-service
+        PRODUCT_BUNDLE_IDENTIFIER: com.unsupportedpastels.ariel.notification-service
         CODE_SIGN_ENTITLEMENTS: MercuryNotificationService/MercuryNotificationService.entitlements
       configs:
         Debug:
@@ -211,7 +211,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         MercuryAPNSEnvironment: $(MERCURY_PREVIEW_APNS_ENVIRONMENT)
-        MercuryPreviewKeychainAccessGroup: $(AppIdentifierPrefix)com.unsupportedpastels.mercury.preview
+        MercuryPreviewKeychainAccessGroup: $(AppIdentifierPrefix)com.unsupportedpastels.ariel.preview
         NSExtension:
           NSExtensionPointIdentifier: com.apple.usernotifications.service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
@@ -221,25 +221,25 @@ targets:
     platform: iOS
     sources:
       - MercuryTests
-      - path: ../shared/mercury-core/src/commonTest/resources/adapter-parity/chat-event-corpus.json
+      - path: ../shared/ariel-core/src/commonTest/resources/adapter-parity/chat-event-corpus.json
         buildPhase: resources
-      - path: ../shared/mercury-core/src/commonTest/resources/adapter-parity/relay-recovery.json
+      - path: ../shared/ariel-core/src/commonTest/resources/adapter-parity/relay-recovery.json
         buildPhase: resources
       # Relay protocol vectors are vendored once, beside the shared core's
       # own corpus test; tools/check-relay-vectors.sh pins them to the plugin.
-      - path: ../shared/mercury-core/src/commonTest/resources/relay-protocol/frames-corpus.json
+      - path: ../shared/ariel-core/src/commonTest/resources/relay-protocol/frames-corpus.json
         buildPhase: resources
-      - path: ../shared/mercury-core/src/commonTest/resources/relay-protocol/secure-channel-corpus.json
+      - path: ../shared/ariel-core/src/commonTest/resources/relay-protocol/secure-channel-corpus.json
         buildPhase: resources
-      - path: ../shared/mercury-core/src/commonTest/resources/push-preview/v1-vector.json
+      - path: ../shared/ariel-core/src/commonTest/resources/push-preview/v1-vector.json
         buildPhase: resources
-      - path: ../shared/mercury-core/src/commonTest/resources/push-preview/host-multiline.json
+      - path: ../shared/ariel-core/src/commonTest/resources/push-preview/host-multiline.json
         buildPhase: resources
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
         # @testable import Mercury exposes public signatures backed by the
-        # static KMP module, so the test compiler must resolve MercuryCore too.
+        # static KMP module, so the test compiler must resolve ArielCore too.
         FRAMEWORK_SEARCH_PATHS: $(inherited) $(BUILT_PRODUCTS_DIR)
     dependencies:
       - target: Mercury

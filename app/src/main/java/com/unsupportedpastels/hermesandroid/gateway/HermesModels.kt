@@ -3,8 +3,8 @@ package com.unsupportedpastels.hermesandroid.gateway
 import com.unsupportedpastels.hermesandroid.app.DurableSessionId
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import com.unsupportedpastels.mercury.core.rpc.RpcResultDecoder
-import com.unsupportedpastels.mercury.core.rpc.SessionUsageResult
+import com.unsupportedpastels.ariel.core.rpc.RpcResultDecoder
+import com.unsupportedpastels.ariel.core.rpc.SessionUsageResult
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull

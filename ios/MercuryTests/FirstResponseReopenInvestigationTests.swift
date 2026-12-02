@@ -1,5 +1,5 @@
 import XCTest
-import MercuryCore
+import ArielCore
 @testable import Mercury
 
 /// Synthetic adapter/reducer lifecycle coverage; not a mounted navigation or live-server test.

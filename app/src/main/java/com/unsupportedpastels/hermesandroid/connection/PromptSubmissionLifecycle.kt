@@ -1,7 +1,7 @@
 package com.unsupportedpastels.hermesandroid.connection
 
-import com.unsupportedpastels.mercury.core.transcript.PromptSubmissionDecision
-import com.unsupportedpastels.mercury.core.transcript.PromptSubmissionPolicy
+import com.unsupportedpastels.ariel.core.transcript.PromptSubmissionDecision
+import com.unsupportedpastels.ariel.core.transcript.PromptSubmissionPolicy
 
 /**
  * Native owner for one per-session prompt.submit admission attempt.

@@ -73,7 +73,7 @@ import com.unsupportedpastels.hermesandroid.gateway.HermesGatewaySnapshot
 import com.unsupportedpastels.hermesandroid.gateway.ModelSelection
 import com.unsupportedpastels.hermesandroid.gateway.ModelSwitchResult
 import com.unsupportedpastels.hermesandroid.relay.RelayUiState
-import com.unsupportedpastels.mercury.core.relay.RelayPairedTarget
+import com.unsupportedpastels.ariel.core.relay.RelayPairedTarget
 import com.unsupportedpastels.hermesandroid.navigation.ServerSettingsRoute
 import com.unsupportedpastels.hermesandroid.navigation.SettingsServersRoute
 import com.unsupportedpastels.hermesandroid.navigation.SettingsConnectionRoute

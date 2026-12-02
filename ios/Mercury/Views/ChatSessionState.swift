@@ -1,5 +1,5 @@
 import SwiftUI
-import MercuryCore
+import ArielCore
 
 extension ChatView {
     /// Secret/sudo prompt awaiting user input. terminalRead/previewRead/
@@ -66,7 +66,7 @@ final class ChatSessionState {
     let notificationVisibilityOwner = UUID()
     var notificationSourceScope: NotificationSourceScope?
     var processRows: [ActivityProcess] = []
-    var progress = MercuryCore.DurableProgressBridge.shared.initial()
+    var progress = ArielCore.DurableProgressBridge.shared.initial()
     var progressRefreshing = false
     var progressRefreshError: String?
     var progressRefreshID = UUID()
@@ -211,8 +211,8 @@ final class ChatSessionState {
     var currentClarifyQuestion: ClarifyQuestion? {
         let questions = clarifyQuestions
         guard !questions.isEmpty else { return nil }
-        let next = MercuryCore.ClarifyAnswerPolicy.shared.nextQuestion(
-            questions: questions.map { MercuryCore.ClarifyQuestion(qid: $0.qid, question: $0.question, choices: $0.choices, multiSelect: $0.multiSelect) },
+        let next = ArielCore.ClarifyAnswerPolicy.shared.nextQuestion(
+            questions: questions.map { ArielCore.ClarifyQuestion(qid: $0.qid, question: $0.question, choices: $0.choices, multiSelect: $0.multiSelect) },
             answeredIds: clarifyAnsweredIDs
         )
         return next.flatMap { core in questions.first { $0.qid == core.qid } }

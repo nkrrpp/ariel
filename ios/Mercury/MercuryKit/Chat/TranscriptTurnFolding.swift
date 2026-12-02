@@ -1,5 +1,5 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 /// Stable SwiftUI identity around the shared completed-turn folding decision.
 enum FoldedTranscriptEntry: Identifiable {
@@ -16,13 +16,13 @@ enum FoldedTranscriptEntry: Identifiable {
 
 func foldTranscriptTurns(_ rows: [TranscriptState.Row], turnActive: Bool) -> [FoldedTranscriptEntry] {
     var anchor: Int64 = 0
-    return MercuryCore.TurnFoldingKt.foldTranscriptTurns(rows: rows.map(\.core), turnActive: turnActive)
+    return ArielCore.TurnFoldingKt.foldTranscriptTurns(rows: rows.map(\.core), turnActive: turnActive)
         .compactMap { entry in
             switch entry {
-            case let message as MercuryCore.FoldedTranscriptEntryMessage:
+            case let message as ArielCore.FoldedTranscriptEntryMessage:
                 anchor = message.row.id
                 return .message(TranscriptState.Row(message.row))
-            case let activity as MercuryCore.FoldedTranscriptEntryTurnActivity:
+            case let activity as ArielCore.FoldedTranscriptEntryTurnActivity:
                 return .activity(
                     id: activity.steps.first.map { "step:\($0.id)" } ?? "answer:\(anchor)",
                     steps: activity.steps.map(TranscriptState.Row.init),

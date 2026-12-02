@@ -1,5 +1,5 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 // MARK: - Binary socket seams
 
@@ -38,7 +38,7 @@ final class URLSessionRelaySocketFactory: RelayBinarySocketFactorying, @unchecke
         request.timeoutInterval = 15
         if let routingToken {
             guard !routingToken.isEmpty,
-                  routingToken.count <= Int(MercuryCore.RelayProtocolPolicy.shared.maxRoutingTokenCharacters),
+                  routingToken.count <= Int(ArielCore.RelayProtocolPolicy.shared.maxRoutingTokenCharacters),
                   routingToken.utf8.allSatisfy({ $0 >= 0x21 && $0 <= 0x7e })
             else { throw RelayConnectionError.protocolViolation }
             request.setValue("Bearer \(routingToken)", forHTTPHeaderField: "Authorization")
@@ -260,7 +260,7 @@ actor RelayChatSocket: ChatSocketing {
     private let reassembler: RelayFrameReassembler
     private let randomMessageID: @Sendable () -> Data
     private var closed = false
-    private let recovery: MercuryCore.RelayLeaseRecoveryEngine?
+    private let recovery: ArielCore.RelayLeaseRecoveryEngine?
     private var recoveryFrames: [String] = []
     private var sendTail: Task<Void, Error>?
     private let checkpoint: RelayRecoveryCheckpoint?
@@ -287,7 +287,7 @@ actor RelayChatSocket: ChatSocketing {
         self.recoveryProfile = recoveryProfile
         self.checkpoint = checkpoint
         self.checkpointGeneration = checkpointGeneration
-        recovery = recoveryProfile.map { MercuryCore.RelayLeaseRecoveryEngine(profile: $0) }
+        recovery = recoveryProfile.map { ArielCore.RelayLeaseRecoveryEngine(profile: $0) }
         socket = connected.socket
         channel = connected.channel
         // PROTOCOL §7: the record channel ID is the first 16 bytes of the
@@ -311,7 +311,7 @@ actor RelayChatSocket: ChatSocketing {
     }
 
     private func sendSerialized(_ text: String) async throws {
-        guard !closed else { throw ChatError.transport("Mercury Relay channel is closed") }
+        guard !closed else { throw ChatError.transport("Relay channel is closed") }
         do {
             let records = try RelayFraming.encodeMessage(
                 channelID: channelID,
@@ -325,7 +325,7 @@ actor RelayChatSocket: ChatSocketing {
             throw error
         } catch {
             // Frame text can contain prompts or tool output; never echo it.
-            throw ChatError.transport("Could not send a Mercury Relay chat frame")
+            throw ChatError.transport("Could not send a Relay chat frame")
         }
     }
 
@@ -336,14 +336,14 @@ actor RelayChatSocket: ChatSocketing {
             do {
                 ciphertext = try await socket.receive()
             } catch {
-                throw ChatError.transport("Mercury Relay connection failed")
+                throw ChatError.transport("Relay connection failed")
             }
             guard let ciphertext else { return nil }
             do {
                 let record = try channel.decrypt(ciphertext)
                 guard let message = try reassembler.push(record) else { continue }
                 guard let text = String(data: message, encoding: .utf8) else {
-                    throw ChatError.protocolError("Mercury Relay frame was not valid UTF-8")
+                    throw ChatError.protocolError("Relay frame was not valid UTF-8")
                 }
                 return text
             } catch let error as ChatError {
@@ -352,7 +352,7 @@ actor RelayChatSocket: ChatSocketing {
                 // Decrypt/framing failures are terminal for the channel
                 // (PROTOCOL §10): fail closed rather than resynchronize.
                 await close()
-                throw ChatError.protocolError("Mercury Relay channel failed")
+                throw ChatError.protocolError("Relay channel failed")
             }
         }
     }
@@ -424,7 +424,7 @@ actor RelayChatSocket: ChatSocketing {
         return taskOwner.retained(generation: taskGeneration, durable: durable, runtime: runtime)
     }
 
-    func recoverySnapshot() -> MercuryCore.RelayLeaseSnapshot? { recovery?.snapshot }
+    func recoverySnapshot() -> ArielCore.RelayLeaseSnapshot? { recovery?.snapshot }
     func acknowledgedRecoveryCursor() -> Int64 { recovery?.acknowledgedCursor ?? 0 }
     func acknowledgeRecoveryEvent(_ id: String?) {
         recovery?.acknowledge(eventId: id)

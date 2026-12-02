@@ -2,12 +2,12 @@ package com.unsupportedpastels.hermesandroid.relay
 
 import com.unsupportedpastels.hermesandroid.gateway.HermesChatProtocolException
 import com.unsupportedpastels.hermesandroid.gateway.HermesChatSocket
-import com.unsupportedpastels.mercury.core.relay.RelayLeaseCheckpointState
-import com.unsupportedpastels.mercury.core.relay.RelayLeaseRecoveryEngine
-import com.unsupportedpastels.mercury.core.relay.RelayRecoveryDecoder
+import com.unsupportedpastels.ariel.core.relay.RelayLeaseCheckpointState
+import com.unsupportedpastels.ariel.core.relay.RelayLeaseRecoveryEngine
+import com.unsupportedpastels.ariel.core.relay.RelayRecoveryDecoder
 import kotlinx.serialization.json.*
 
-typealias RelayLeaseBinding = com.unsupportedpastels.mercury.core.relay.RelayLeaseBinding
+typealias RelayLeaseBinding = com.unsupportedpastels.ariel.core.relay.RelayLeaseBinding
 
 /** Compatibility projection for native callers; shared boundary exports strings, not JSON. */
 data class RelayLeaseSnapshot(
@@ -22,7 +22,7 @@ data class RelayLeaseSnapshot(
     val routingToken: String? = null,
 ) {
     fun hasLiveBinding(durableId: String, profile: String): Boolean = shared().hasLiveBinding(durableId, profile)
-    internal fun shared() = com.unsupportedpastels.mercury.core.relay.RelayLeaseSnapshot(
+    internal fun shared() = com.unsupportedpastels.ariel.core.relay.RelayLeaseSnapshot(
         leaseId, lastSeq, gap, reset, bindings, tasks.map { it.toString() }, truncated, routingToken)
 }
 

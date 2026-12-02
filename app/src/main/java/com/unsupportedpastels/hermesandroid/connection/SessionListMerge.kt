@@ -2,8 +2,8 @@ package com.unsupportedpastels.hermesandroid.connection
 
 import com.unsupportedpastels.hermesandroid.app.DurableSessionId
 import com.unsupportedpastels.hermesandroid.app.SessionSummary
-import com.unsupportedpastels.mercury.core.sessions.SessionListMergePolicy
-import com.unsupportedpastels.mercury.core.sessions.SessionMergeEntry
+import com.unsupportedpastels.ariel.core.sessions.SessionListMergePolicy
+import com.unsupportedpastels.ariel.core.sessions.SessionMergeEntry
 
 /**
  * Replaces the durable session list with a server-fetched list while keeping

@@ -13,7 +13,7 @@ object ArtifactExtractor {
         messages: List<ChatMessage>,
         limits: ArtifactExtractionLimits = ArtifactExtractionLimits(),
     ): List<Artifact> =
-        com.unsupportedpastels.mercury.core.artifacts.ArtifactExtractor.extract(
+        com.unsupportedpastels.ariel.core.artifacts.ArtifactExtractor.extract(
             messages.map { it.text },
             limits,
         )
@@ -27,5 +27,5 @@ object ArtifactExtractor {
         text: String,
         limits: ArtifactExtractionLimits = ArtifactExtractionLimits(),
     ): List<Artifact> =
-        com.unsupportedpastels.mercury.core.artifacts.ArtifactExtractor.extract(text, limits)
+        com.unsupportedpastels.ariel.core.artifacts.ArtifactExtractor.extract(text, limits)
 }

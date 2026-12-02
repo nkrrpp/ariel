@@ -11,7 +11,7 @@ final class CredentialStoreMigrationTests: XCTestCase {
     }
 
     func testElidedDefaultPortMigratesTheLegacyKeychainAccount() throws {
-        let service = "com.unsupportedpastels.mercury.tests.\(UUID().uuidString)"
+        let service = "com.unsupportedpastels.ariel.tests.\(UUID().uuidString)"
         let legacyAccount = "https://legacy.example:443"
         let canonicalAccount = "https://legacy.example"
         let pair = TokenPair(
@@ -43,7 +43,7 @@ final class CredentialStoreMigrationTests: XCTestCase {
     }
 
     func testClearRemovesPublicHTTPAccountRejectedByTheNewPolicy() throws {
-        let service = "com.unsupportedpastels.mercury.tests.\(UUID().uuidString)"
+        let service = "com.unsupportedpastels.ariel.tests.\(UUID().uuidString)"
         let legacyAccount = "http://public.example"
         try seed(TokenPair(accessToken: Data("inert".utf8)), service: service, account: legacyAccount)
         defer { clearService(service) }
@@ -54,7 +54,7 @@ final class CredentialStoreMigrationTests: XCTestCase {
     }
 
     func testClearRemovesRawUnicodeLegacyAccount() throws {
-        let service = "com.unsupportedpastels.mercury.tests.\(UUID().uuidString)"
+        let service = "com.unsupportedpastels.ariel.tests.\(UUID().uuidString)"
         let legacyAccount = "https://faß.de"
         try seed(TokenPair(accessToken: Data("inert".utf8)), service: service, account: legacyAccount)
         defer { clearService(service) }

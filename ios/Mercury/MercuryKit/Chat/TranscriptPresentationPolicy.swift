@@ -1,10 +1,10 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
-/// Transcript presentation text is a shared decision (`MercuryCore.TranscriptPresentationPolicy`);
+/// Transcript presentation text is a shared decision (`ArielCore.TranscriptPresentationPolicy`);
 /// this facade keeps the Swift call sites and the view-only rules.
 enum TranscriptPresentationPolicy {
-    private static var core: MercuryCore.TranscriptPresentationPolicy { MercuryCore.TranscriptPresentationPolicy.shared }
+    private static var core: ArielCore.TranscriptPresentationPolicy { ArielCore.TranscriptPresentationPolicy.shared }
 
     static func toolActivitySummary(
         completedNames: [String],
@@ -48,7 +48,7 @@ enum TranscriptPresentationPolicy {
     }
 
     static func reasoningPreview(_ reasoning: String) -> String {
-        core.reasoningPreview(reasoning: reasoning, maxChars: MercuryCore.TranscriptPresentationPolicy.shared.REASONING_PREVIEW_CHARS)
+        core.reasoningPreview(reasoning: reasoning, maxChars: ArielCore.TranscriptPresentationPolicy.shared.REASONING_PREVIEW_CHARS)
     }
 }
 

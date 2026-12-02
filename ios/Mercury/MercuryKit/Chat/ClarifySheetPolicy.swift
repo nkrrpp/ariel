@@ -1,19 +1,19 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
-/// Clarify answer semantics are a shared decision (`MercuryCore.ClarifyAnswerState`,
+/// Clarify answer semantics are a shared decision (`ArielCore.ClarifyAnswerState`,
 /// grounded in the desktop clarify card and Android's `ClarificationCard`):
 /// selectable choice rows, an always-present "Other" field, mutual exclusivity
 /// between typing and picking, Skip as an empty answer, multi-select joined
 /// with ", ". This value type wraps the immutable core state for SwiftUI.
 enum ClarifySheetPolicy {
-    static let skipAnswer = MercuryCore.ClarifyAnswerPolicy.shared.SKIP_ANSWER
+    static let skipAnswer = ArielCore.ClarifyAnswerPolicy.shared.SKIP_ANSWER
 
     struct State: Equatable {
-        private var core: MercuryCore.ClarifyAnswerState
+        private var core: ArielCore.ClarifyAnswerState
 
         init(choices: [String], multiSelect: Bool) {
-            core = MercuryCore.ClarifyAnswerState(
+            core = ArielCore.ClarifyAnswerState(
                 choices: choices, multiSelect: multiSelect, answer: "", selectedChoices: []
             )
         }
@@ -41,6 +41,6 @@ enum ClarifySheetPolicy {
     }
 
     static func otherFieldLabel(hasChoices: Bool) -> String {
-        MercuryCore.ClarifyAnswerPolicy.shared.otherFieldLabel(hasChoices: hasChoices)
+        ArielCore.ClarifyAnswerPolicy.shared.otherFieldLabel(hasChoices: hasChoices)
     }
 }

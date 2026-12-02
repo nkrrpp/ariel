@@ -1,10 +1,10 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 // Swift presentation DTOs only; all parsing, ownership and reduction live in KMP.
 enum BackgroundTaskStatus: Sendable, Equatable {
     case active, finished, failed, stopped, unknown
-    init(_ core: MercuryCore.BackgroundTaskStatus) {
+    init(_ core: ArielCore.BackgroundTaskStatus) {
         switch core {
         case .active: self = .active
         case .finished: self = .finished
@@ -13,7 +13,7 @@ enum BackgroundTaskStatus: Sendable, Equatable {
         default: self = .unknown
         }
     }
-    var core: MercuryCore.BackgroundTaskStatus {
+    var core: ArielCore.BackgroundTaskStatus {
         switch self {
         case .active: return .active
         case .finished: return .finished
@@ -36,7 +36,7 @@ struct BackgroundTaskEvidence: Sendable, Equatable {
     static func decode(type: String, payload: [String: Any]) -> Self? {
         guard let data = try? JSONSerialization.data(withJSONObject: payload),
               let json = String(data: data, encoding: .utf8),
-              let event = MercuryCore.RelayRecoveryDecoder.shared.backgroundTaskEvent(
+              let event = ArielCore.RelayRecoveryDecoder.shared.backgroundTaskEvent(
                 type: type, runtime: "adapter", payloadJson: json
               ) else { return nil }
         return Self(kind: event.kind == .start ? .start : event.kind == .tool ? .tool : .complete,
@@ -45,8 +45,8 @@ struct BackgroundTaskEvidence: Sendable, Equatable {
                     eventID: event.eventId,
                     historical: event.historical)
     }
-    func core(session: String) -> MercuryCore.BackgroundTaskEvent {
-        MercuryCore.BackgroundTaskEvent(sessionId: session,
+    func core(session: String) -> ArielCore.BackgroundTaskEvent {
+        ArielCore.BackgroundTaskEvent(sessionId: session,
             kind: kind == .start ? .start : kind == .tool ? .tool : .complete,
             childId: childID, goal: goal, action: action, terminalStatus: terminalStatus.core,
             eventId: eventID, historical: historical)
@@ -64,8 +64,8 @@ struct BackgroundTaskRow: Sendable, Equatable, Identifiable {
     /// Last time the gateway's subagent registry reported this child running.
     var registryConfirmedAtMillis: Int64 = 0
     var id: String { runtime + "/" + childID }
-    var core: MercuryCore.BackgroundTaskRow {
-        MercuryCore.BackgroundTaskRow(runtimeId: runtime, id: childID, goal: goal,
+    var core: ArielCore.BackgroundTaskRow {
+        ArielCore.BackgroundTaskRow(runtimeId: runtime, id: childID, goal: goal,
             action: action, status: status.core, observedAtMillis: observedAtMillis,
             available: available, identityKnown: identityKnown,
             registryConfirmedAtMillis: registryConfirmedAtMillis)
@@ -90,9 +90,9 @@ struct BackgroundTaskPresentation: Sendable, Equatable {
 }
 
 struct BackgroundTasks: @unchecked Sendable, Equatable {
-    private var core: MercuryCore.BackgroundTasks
+    private var core: ArielCore.BackgroundTasks
     init(rows: [BackgroundTaskRow] = []) {
-        core = MercuryCore.BackgroundTasks(rows: rows.map(\.core), processedEventIds: [])
+        core = ArielCore.BackgroundTasks(rows: rows.map(\.core), processedEventIds: [])
     }
     var rows: [BackgroundTaskRow] {
         core.rows.map { row in
@@ -109,7 +109,7 @@ struct BackgroundTasks: @unchecked Sendable, Equatable {
         presentation(rows: rows, now: now)
     }
     func presentation(rows: [BackgroundTaskRow], now: Int64) -> BackgroundTaskPresentation {
-        let decision = MercuryCore.BackgroundTaskPresentationPolicy.shared.summarize(
+        let decision = ArielCore.BackgroundTaskPresentationPolicy.shared.summarize(
             rows: rows.map(\.core), now: now
         )
         return BackgroundTaskPresentation(
@@ -125,7 +125,7 @@ struct BackgroundTasks: @unchecked Sendable, Equatable {
     }
     /// Rows a host-wide "running" surface may show; see the shared policy.
     static func runningRows(_ rows: [BackgroundTaskRow], now: Int64) -> [BackgroundTaskRow] {
-        let core = MercuryCore.BackgroundTaskPresentationPolicy.shared.runningRows(rows: rows.map(\.core), now: now)
+        let core = ArielCore.BackgroundTaskPresentationPolicy.shared.runningRows(rows: rows.map(\.core), now: now)
         return core.map { row in
             BackgroundTaskRow(runtime: row.runtimeId, childID: row.id, goal: row.goal,
                 action: row.action, status: BackgroundTaskStatus(row.status),
@@ -134,7 +134,7 @@ struct BackgroundTasks: @unchecked Sendable, Equatable {
         }
     }
     func secondaryLabel(rows: [BackgroundTaskRow], now: Int64) -> String {
-        MercuryCore.BackgroundTaskPresentationPolicy.shared.secondaryLabel(
+        ArielCore.BackgroundTaskPresentationPolicy.shared.secondaryLabel(
             rows: rows.map(\.core), now: now
         )
     }
@@ -147,14 +147,14 @@ struct BackgroundTasks: @unchecked Sendable, Equatable {
     mutating func reconcile(_ statuses: [String: String], runtime: String,
                             previousRuntime: String? = nil, now: Int64 = 0) {
         core = core.reconcile(active: statuses.map {
-            MercuryCore.BackgroundTaskRegistryEntry(subagentId: $0.key, status: $0.value)
+            ArielCore.BackgroundTaskRegistryEntry(subagentId: $0.key, status: $0.value)
         }, runtime: runtime, previousRuntime: previousRuntime ?? runtime, now: now)
     }
     /// Unresolved children with a known identity: the rows worth asking the host about.
     var hasUnresolvedIdentifiedChildren: Bool {
         rows.contains { !$0.terminal && $0.identityKnown }
     }
-    mutating func recover(snapshot: MercuryCore.RelayLeaseSnapshot, durableID: String,
+    mutating func recover(snapshot: ArielCore.RelayLeaseSnapshot, durableID: String,
                           profile: String, runtime: String?) {
         core = core.recoverRelayTasks(snapshot: snapshot, durableId: durableID,
                                       profile: profile, runtime: runtime)

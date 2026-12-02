@@ -1,5 +1,5 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 enum OperationsBounds {
     static let maxCronRows = 128
@@ -218,7 +218,7 @@ struct ActivityStackState: Equatable, Sendable {
 }
 
 /// Swift-facing DTO for the shared activity decision. The decision itself is
-/// made by MercuryCore so Android and iOS cannot disagree about whether a
+/// made by ArielCore so Android and iOS cannot disagree about whether a
 /// process-only surface is active assistant work.
 struct ActivityPresentationDecision: Equatable, Sendable {
     let activityPresent: Bool
@@ -240,7 +240,7 @@ enum SharedActivityPresentationPolicy {
         activeLoopCount: Int,
         processStatuses: [String]
     ) -> ActivityPresentationDecision {
-        let core = MercuryCore.ActivityPresentationPolicy.shared.decide(
+        let core = ArielCore.ActivityPresentationPolicy.shared.decide(
             assistantActivityPresent: assistantActivityPresent,
             turnActive: turnActive,
             toolCount: Int32(toolCount),

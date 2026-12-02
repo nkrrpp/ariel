@@ -1,5 +1,5 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 /// Profile discovery failures are deliberately non-fatal to an authenticated
 /// connection. Unsupported is distinct so callers can avoid surfacing a
@@ -73,12 +73,12 @@ struct ProfilesClient: ProfilesListing {
     /// Shared REST adapter, exposed for characterization tests and to keep the
     /// transport distinction visible at the native boundary.
     static func restNames(_ names: [String]) -> [String] {
-        Array(MercuryCore.ProfileCatalogPolicy.shared.sanitizeRestNames(names: names))
+        Array(ArielCore.ProfileCatalogPolicy.shared.sanitizeRestNames(names: names))
     }
 
     /// Shared JSON-RPC adapter, preserving the gateway's exact admission
     /// grammar and cap.
     static func rpcNames(_ names: [String]) -> [String] {
-        Array(MercuryCore.ProfileCatalogPolicy.shared.sanitizeRpcNames(names: names))
+        Array(ArielCore.ProfileCatalogPolicy.shared.sanitizeRpcNames(names: names))
     }
 }

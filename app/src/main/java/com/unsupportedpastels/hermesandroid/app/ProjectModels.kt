@@ -1,6 +1,6 @@
 package com.unsupportedpastels.hermesandroid.app
 
-import com.unsupportedpastels.mercury.core.files.RelayFoldersContract
+import com.unsupportedpastels.ariel.core.files.RelayFoldersContract
 import kotlinx.serialization.Serializable
 
 @Serializable

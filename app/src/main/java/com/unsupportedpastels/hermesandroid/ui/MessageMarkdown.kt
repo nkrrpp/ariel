@@ -53,11 +53,11 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import com.unsupportedpastels.hermesandroid.files.ManagedVideoMedia
-import com.unsupportedpastels.mercury.core.artifacts.ArtifactExtractor
-import com.unsupportedpastels.mercury.core.artifacts.ManagedImageContentSegmentKind
-import com.unsupportedpastels.mercury.core.artifacts.ManagedImageFormatPolicy
-import com.unsupportedpastels.mercury.core.artifacts.MarkdownFenceSegmentKind
-import com.unsupportedpastels.mercury.core.artifacts.MarkdownPresentationPolicy
+import com.unsupportedpastels.ariel.core.artifacts.ArtifactExtractor
+import com.unsupportedpastels.ariel.core.artifacts.ManagedImageContentSegmentKind
+import com.unsupportedpastels.ariel.core.artifacts.ManagedImageFormatPolicy
+import com.unsupportedpastels.ariel.core.artifacts.MarkdownFenceSegmentKind
+import com.unsupportedpastels.ariel.core.artifacts.MarkdownPresentationPolicy
 
 internal sealed interface MarkdownBlock
 
@@ -334,7 +334,7 @@ private fun parseMessageMarkdownText(source: String): List<MarkdownBlock> {
     while (index < lines.size) {
         val line = lines[index]
         val trimmedStart = line.trimStart()
-        val mediaSource = com.unsupportedpastels.mercury.core.artifacts.ArtifactExtractor.standaloneMediaSource(line)
+        val mediaSource = com.unsupportedpastels.ariel.core.artifacts.ArtifactExtractor.standaloneMediaSource(line)
         if (mediaSource != null) {
             val source = mediaSource
             if (validateRemoteMediaUrl(source) || validateGatewayMediaPath(source)) {

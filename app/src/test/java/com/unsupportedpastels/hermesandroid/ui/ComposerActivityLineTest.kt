@@ -9,7 +9,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.unsupportedpastels.mercury.core.activity.*
+import com.unsupportedpastels.ariel.core.activity.*
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

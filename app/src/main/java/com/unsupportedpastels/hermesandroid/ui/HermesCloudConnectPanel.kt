@@ -225,5 +225,5 @@ internal fun rememberConnectMode(initialCloud: Boolean): androidx.compose.runtim
  */
 internal fun cloudAgentDisplayLabel(agent: CloudAgent): String =
     agent.dashboardUrl
-        ?.let { com.unsupportedpastels.mercury.core.origin.ServerOriginPolicy.displayHost(it) }
+        ?.let { com.unsupportedpastels.ariel.core.origin.ServerOriginPolicy.displayHost(it) }
         ?: agent.name

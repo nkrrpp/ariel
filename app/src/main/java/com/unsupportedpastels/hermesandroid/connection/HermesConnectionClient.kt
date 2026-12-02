@@ -1,8 +1,8 @@
 package com.unsupportedpastels.hermesandroid.connection
 
-import com.unsupportedpastels.mercury.core.artifacts.ManagedVideoPolicy
-import com.unsupportedpastels.mercury.core.profiles.ProfileCatalogPolicy
-import com.unsupportedpastels.mercury.core.sessions.SessionResponseLimits
+import com.unsupportedpastels.ariel.core.artifacts.ManagedVideoPolicy
+import com.unsupportedpastels.ariel.core.profiles.ProfileCatalogPolicy
+import com.unsupportedpastels.ariel.core.sessions.SessionResponseLimits
 
 import com.unsupportedpastels.hermesandroid.app.DurableSessionId
 import com.unsupportedpastels.hermesandroid.app.SessionSummary
@@ -1633,7 +1633,7 @@ class HttpHermesConnectionClient(
             response.readBodyTextBounded(MAX_TRANSCRIPT_BODY_BYTES),
         )
         val rows = decoded.messages.ifEmpty { decoded.data }.takeLast(pageLimit)
-        val progress = com.unsupportedpastels.mercury.core.progress.DurableProgressParser.parse(rows)
+        val progress = com.unsupportedpastels.ariel.core.progress.DurableProgressParser.parse(rows)
         val messages = rows.mapNotNull { row ->
             val role = when (row["role"]?.jsonPrimitive?.contentOrNull?.lowercase()) {
                 "user" -> ChatMessageRole.User
@@ -1662,7 +1662,7 @@ class HttpHermesConnectionClient(
             // render them as assistant prose.
             if (role == ChatMessageRole.Assistant &&
                 text != null &&
-                com.unsupportedpastels.mercury.core.transcript.InterruptSentinel.isInterruptSentinel(text)
+                com.unsupportedpastels.ariel.core.transcript.InterruptSentinel.isInterruptSentinel(text)
             ) {
                 return@mapNotNull null
             }

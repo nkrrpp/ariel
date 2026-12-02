@@ -3,10 +3,10 @@ package com.unsupportedpastels.hermesandroid.relay
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.google.crypto.tink.Aead
-import com.unsupportedpastels.mercury.core.relay.RelayPlatformCrypto
-import com.unsupportedpastels.mercury.core.relay.RelayBase64
-import com.unsupportedpastels.mercury.core.relay.RelayPairedTarget
-import com.unsupportedpastels.mercury.core.relay.RelayTargetStatus
+import com.unsupportedpastels.ariel.core.relay.RelayPlatformCrypto
+import com.unsupportedpastels.ariel.core.relay.RelayBase64
+import com.unsupportedpastels.ariel.core.relay.RelayPairedTarget
+import com.unsupportedpastels.ariel.core.relay.RelayTargetStatus
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals

@@ -1,5 +1,5 @@
 import SwiftUI
-import MercuryCore
+import ArielCore
 
 #if DEBUG
 import UIKit
@@ -70,7 +70,7 @@ struct BackgroundTaskFixtureView: View {
         state.sessionUsage = nil
         state.transcript = TranscriptState()
         state.transcript.ownSessionIDs = ["fixture", "fixture-runtime"]
-        state.progress = MercuryCore.DurableProgressBridge.shared.initial().beginTurn(atEpochMillis: now - 12_000)
+        state.progress = ArielCore.DurableProgressBridge.shared.initial().beginTurn(atEpochMillis: now - 12_000)
         state.transcript.loadTranscript([
             .init(role: "user", content: "Verify the native build and report the result."),
             .init(role: "assistant", content: "I’ll check the build first.", reasoningText: "Inspect the build output before reporting."),
@@ -90,13 +90,13 @@ struct BackgroundTaskFixtureView: View {
         } else {
             state.transcript.apply(.messageComplete(sessionID: "fixture-runtime", text: "The synthetic build is ready.", status: "completed", error: nil, reasoning: nil, warning: nil, failureReason: nil, recoverable: false, billing: nil))
         }
-        let snapshot = MercuryCore.DurableProgressBridge.shared.liveSnapshotJson(payloadJson: #"{"name":"todo_list","result":{"revision":2,"todos":[{"id":"done","content":"Inspect build inputs","status":"completed"},{"id":"active","content":"Verify native build","status":"in_progress"},{"id":"next","content":"Check final response","status":"pending"}]}}"#)
+        let snapshot = ArielCore.DurableProgressBridge.shared.liveSnapshotJson(payloadJson: #"{"name":"todo_list","result":{"revision":2,"todos":[{"id":"done","content":"Inspect build inputs","status":"completed"},{"id":"active","content":"Verify native build","status":"in_progress"},{"id":"next","content":"Check final response","status":"pending"}]}}"#)
         if scenario != "Thinking" {
-            state.progress = state.progress.observe(observation: MercuryCore.ProgressObservationToolCompleted(toolCallId: "plan", toolName: "todo_list", summary: "Reported checklist snapshot", snapshot: snapshot, historical: false), atEpochMillis: now)
+            state.progress = state.progress.observe(observation: ArielCore.ProgressObservationToolCompleted(toolCallId: "plan", toolName: "todo_list", summary: "Reported checklist snapshot", snapshot: snapshot, historical: false), atEpochMillis: now)
         }
         if scenario == "Idle" {
             state.transcript = TranscriptState()
-            state.progress = MercuryCore.DurableProgressBridge.shared.initial()
+            state.progress = ArielCore.DurableProgressBridge.shared.initial()
         }
         let rows: [BackgroundTaskRow]
         if scenario == "Background" {
@@ -112,7 +112,7 @@ struct BackgroundTaskFixtureView: View {
     }
 
     private func recoverTasks() {
-        let engine = MercuryCore.RelayLeaseRecoveryEngine(profile: "default")
+        let engine = ArielCore.RelayLeaseRecoveryEngine(profile: "default")
         let raw = #"{"jsonrpc":"2.0","method":"relay.lease.attached","params":{"recovery_version":1,"lease_id":"synthetic","last_seq":8,"resume_cursor":0,"replay_gap":true,"recovery_reset":false,"bindings":[],"task_snapshot":[{"jsonrpc":"2.0","method":"event","params":{"session_id":"old","type":"subagent.complete","payload":{"subagent_id":"review","status":"completed","goal":"Review lifecycle regressions"},"recovery_revision":1,"recovery_binding":{"runtime_session_id":"old","durable_session_id":"fixture","profile":"default","live":false}}}]}}"#
         var tasks = BackgroundTasks()
         if let snapshot = try? engine.initialize(raw: raw) {

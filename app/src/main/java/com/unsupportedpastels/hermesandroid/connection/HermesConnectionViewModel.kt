@@ -22,13 +22,13 @@ import com.unsupportedpastels.hermesandroid.app.observe
 import com.unsupportedpastels.hermesandroid.app.reconcileProjectSession
 import com.unsupportedpastels.hermesandroid.app.isNoProjectBucket
 import com.unsupportedpastels.hermesandroid.app.validProjectWorkspacePath
-import com.unsupportedpastels.mercury.core.attachment.AttachmentAddResult
-import com.unsupportedpastels.mercury.core.connection.ConnectionTransition
-import com.unsupportedpastels.mercury.core.connection.ConnectionTransitionLog
-import com.unsupportedpastels.mercury.core.notifications.NotificationTextPolicy
-import com.unsupportedpastels.mercury.core.relay.RelayAdmissionEnvelope
-import com.unsupportedpastels.mercury.core.relay.RelayPairedTarget
-import com.unsupportedpastels.mercury.core.relay.RelayTargetStatus
+import com.unsupportedpastels.ariel.core.attachment.AttachmentAddResult
+import com.unsupportedpastels.ariel.core.connection.ConnectionTransition
+import com.unsupportedpastels.ariel.core.connection.ConnectionTransitionLog
+import com.unsupportedpastels.ariel.core.notifications.NotificationTextPolicy
+import com.unsupportedpastels.ariel.core.relay.RelayAdmissionEnvelope
+import com.unsupportedpastels.ariel.core.relay.RelayPairedTarget
+import com.unsupportedpastels.ariel.core.relay.RelayTargetStatus
 import com.unsupportedpastels.hermesandroid.attachment.AttachmentByteReader
 import com.unsupportedpastels.hermesandroid.attachment.AttachmentPolicy
 import com.unsupportedpastels.hermesandroid.attachment.AttachmentReadException
@@ -106,8 +106,8 @@ import com.unsupportedpastels.hermesandroid.gateway.SessionBranchResult
 import com.unsupportedpastels.hermesandroid.gateway.SessionContextBreakdown
 import com.unsupportedpastels.hermesandroid.gateway.SessionUsage
 import com.unsupportedpastels.hermesandroid.gateway.SlashCompletionResult
-import com.unsupportedpastels.mercury.core.slash.SlashCommandPolicy
-import com.unsupportedpastels.mercury.core.slash.SlashInvocation
+import com.unsupportedpastels.ariel.core.slash.SlashCommandPolicy
+import com.unsupportedpastels.ariel.core.slash.SlashInvocation
 import com.unsupportedpastels.hermesandroid.gateway.CommandDispatch
 import com.unsupportedpastels.hermesandroid.gateway.CommandDispatchType
 import com.unsupportedpastels.hermesandroid.gateway.DroppedSend
@@ -770,7 +770,7 @@ class HermesConnectionViewModel(
         return openSession(durableSessionId)
     }
 
-    /** Connects through one approved Mercury Relay target without probing its router as Hermes REST. */
+    /** Connects through one approved Relay target without probing its router as Hermes REST. */
     fun connectRelay(target: RelayPairedTarget, profile: String = "default"): Job {
         if (target.status != RelayTargetStatus.Approved) return viewModelScope.launch { }
         val factory = relaySessionFactory ?: return viewModelScope.launch { }
@@ -3263,7 +3263,7 @@ class HermesConnectionViewModel(
     suspend fun peekManagedVideo(path: String): ManagedVideoMedia? {
         val cache = videoCache ?: return null
         val scope = operationGuard.currentScope() ?: return null
-        if (scope.relayTargetId != null || !com.unsupportedpastels.mercury.core.artifacts.ManagedVideoPolicy.isManagedVideoPath(path)) return null
+        if (scope.relayTargetId != null || !com.unsupportedpastels.ariel.core.artifacts.ManagedVideoPolicy.isManagedVideoPath(path)) return null
         var acquired: ManagedVideoMedia? = null
         try {
             return operationGuard.run(scope) {
@@ -3282,7 +3282,7 @@ class HermesConnectionViewModel(
      * same entry are serialized behind a shared cache check.
      */
     suspend fun downloadManagedVideo(path: String): ManagedVideoMedia {
-        if (!com.unsupportedpastels.mercury.core.artifacts.ManagedVideoPolicy.isManagedVideoPath(path)) {
+        if (!com.unsupportedpastels.ariel.core.artifacts.ManagedVideoPolicy.isManagedVideoPath(path)) {
             throw HermesConnectionException("Host video path is invalid")
         }
         val cache = videoCache ?: throw HermesConnectionException("Managed videos are unavailable")
@@ -3811,7 +3811,7 @@ class HermesConnectionViewModel(
         if (activeRelayTarget?.id != target.id) throw CancellationException("Relay target changed")
         val borrowed = liveControllers.values.firstOrNull()?.session
         val session = borrowed ?: relaySessionFactory?.invoke(target, profile, null)
-            ?: throw HermesConnectionException("Mercury Relay chat is unavailable")
+            ?: throw HermesConnectionException("Relay chat is unavailable")
         try {
             currentCoroutineContext().ensureActive()
             if (generation != expectedGeneration || activeRelayTarget?.id != target.id) {
@@ -4786,7 +4786,7 @@ class HermesConnectionViewModel(
             try {
                 val result = operation.session.queuePrompt(operation.runtimeSessionId, text)
                 if (!isCurrentControllerOperation(operation)) return@launch
-                val outcome = com.unsupportedpastels.mercury.core.composer.QueueAcknowledgementPolicy.classify(result.status)
+                val outcome = com.unsupportedpastels.ariel.core.composer.QueueAcknowledgementPolicy.classify(result.status)
                 if (outcome.accepted) {
                     updateChat(durableSessionId) {
                         it.copy(
@@ -5888,7 +5888,7 @@ class HermesConnectionViewModel(
                 relayTarget,
                 localDraftSession(durableSessionId)?.profile ?: mutableSnapshots.value.selectedProfile,
                 RelayAdmissionEnvelope.channelForSession(durableSessionId.value),
-            ) ?: throw HermesConnectionException("Mercury Relay chat is unavailable")
+            ) ?: throw HermesConnectionException("Relay chat is unavailable")
         } else {
             connector!!.connect(origin, accessToken)
         }
@@ -6557,7 +6557,7 @@ class HermesConnectionViewModel(
                         relayTarget,
                         profile,
                         RelayAdmissionEnvelope.channelForSession(durableSessionId.value),
-                    ) ?: throw HermesConnectionException("Mercury Relay chat is unavailable")
+                    ) ?: throw HermesConnectionException("Relay chat is unavailable")
                 } else {
                     connector!!.connect(origin, token)
                 }
@@ -6768,7 +6768,7 @@ class HermesConnectionViewModel(
     private fun applyResume(
         durableSessionId: DurableSessionId,
         resumed: ResumedChatSession,
-    ): com.unsupportedpastels.mercury.core.transcript.TranscriptReadAuthority {
+    ): com.unsupportedpastels.ariel.core.transcript.TranscriptReadAuthority {
         automaticChatReconnects.remove(durableSessionId)
         val resumedMessages = resumed.messages.mapNotNull(::chatMessageFromJson)
         updateChat(durableSessionId) { current ->
@@ -6829,7 +6829,7 @@ class HermesConnectionViewModel(
         // Replay intentionally omits foreground events; authoritative running=false
         // must provide the missing terminal fence without another explicit Send.
         if (activeRelayTarget != null && !resumed.running) clearSendingState(durableSessionId)
-        return com.unsupportedpastels.mercury.core.transcript.TranscriptReadPolicy.afterResume(resumedMessages.isNotEmpty())
+        return com.unsupportedpastels.ariel.core.transcript.TranscriptReadPolicy.afterResume(resumedMessages.isNotEmpty())
     }
 
     private fun updateSessionTitle(

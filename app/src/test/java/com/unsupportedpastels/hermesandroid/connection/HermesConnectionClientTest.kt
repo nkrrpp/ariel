@@ -35,7 +35,7 @@ import com.unsupportedpastels.hermesandroid.gateway.ModelOptions
 import com.unsupportedpastels.hermesandroid.gateway.ModelProviderOption
 import com.unsupportedpastels.hermesandroid.gateway.ModelSelection
 import com.unsupportedpastels.hermesandroid.gateway.CronJobScope
-import com.unsupportedpastels.mercury.core.sessions.SessionResponseLimits
+import com.unsupportedpastels.ariel.core.sessions.SessionResponseLimits
 
 class HermesConnectionClientTest {
     @Test
@@ -53,7 +53,7 @@ class HermesConnectionClientTest {
         assertEquals(ChatMessageRole.User, message.role)
         assertEquals("New envelope", message.text)
         assertEquals("async_delegation_complete", message.displayKind)
-        assertTrue(com.unsupportedpastels.mercury.core.transcript.InternalCompletionNotice.isNotice(
+        assertTrue(com.unsupportedpastels.ariel.core.transcript.InternalCompletionNotice.isNotice(
             message.role.name.lowercase(), message.text, message.displayKind))
     }
 

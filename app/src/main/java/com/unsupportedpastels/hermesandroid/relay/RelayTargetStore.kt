@@ -6,9 +6,9 @@ import com.google.crypto.tink.Aead
 import com.google.crypto.tink.aead.AeadConfig
 import com.google.crypto.tink.aead.AeadKeyTemplates
 import com.google.crypto.tink.integration.android.AndroidKeysetManager
-import com.unsupportedpastels.mercury.core.relay.RelayPairedTarget
-import com.unsupportedpastels.mercury.core.relay.RelayTargetCodec
-import com.unsupportedpastels.mercury.core.relay.RelayTargetStatus
+import com.unsupportedpastels.ariel.core.relay.RelayPairedTarget
+import com.unsupportedpastels.ariel.core.relay.RelayTargetCodec
+import com.unsupportedpastels.ariel.core.relay.RelayTargetStatus
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -25,7 +25,7 @@ enum class RelayTargetStoreFailure {
 
 class RelayTargetStoreException(
     val failure: RelayTargetStoreFailure,
-) : Exception("Mercury Relay target storage failed")
+) : Exception("Relay target storage failed")
 
 interface RelayTargetRepository {
     suspend fun load(): List<RelayPairedTarget>

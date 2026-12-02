@@ -1,5 +1,5 @@
 import SwiftUI
-import MercuryCore
+import ArielCore
 
 /// The user-action boundary for a chat connection attempt. Retries that are
 /// part of opening a session, or of tapping Retry, remain explicit even when

@@ -1,7 +1,7 @@
 package com.unsupportedpastels.hermesandroid.connection
 
 import com.unsupportedpastels.hermesandroid.app.ProjectId
-import com.unsupportedpastels.mercury.core.relay.RelayPairedTarget
+import com.unsupportedpastels.ariel.core.relay.RelayPairedTarget
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.sync.Mutex
 

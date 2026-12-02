@@ -1,5 +1,5 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 /// The platform-neutral shape used by Hermes' `complete.slash` results.
 /// Presentation layers may ignore `display` and `meta`; completion application
@@ -11,7 +11,7 @@ struct SlashCompletionItem: Equatable, Sendable {
 
     init(text: String, display: String? = nil, meta: String? = nil) {
         self.text = text
-        self.display = display ?? MercuryCore.SlashCommandPolicy.shared.defaultDisplay(text: text)
+        self.display = display ?? ArielCore.SlashCommandPolicy.shared.defaultDisplay(text: text)
         self.meta = meta
     }
 }
@@ -21,9 +21,9 @@ struct SlashCompletionItem: Equatable, Sendable {
 // request fails the composer hides completion rather than exposing stale rows.
 
 // Slash predicates and completion application decide in the shared KMP core
-// (shared/mercury-core); these free functions keep existing call sites.
+// (shared/ariel-core); these free functions keep existing call sites.
 
-private var core: MercuryCore.SlashCommandPolicy { MercuryCore.SlashCommandPolicy.shared }
+private var core: ArielCore.SlashCommandPolicy { ArielCore.SlashCommandPolicy.shared }
 
 func isModelPickerCommand(_ text: String) -> Bool {
     core.isModelPickerCommand(text: text)

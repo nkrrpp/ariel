@@ -75,7 +75,7 @@ struct ServerListView: View {
                     ContentUnavailableView(
                         "No configured connections",
                         systemImage: "server.rack",
-                        description: Text("Add a Hermes server or pair a Mercury Relay device to get started.")
+                        description: Text("Add a Hermes server or pair a Relay device to get started.")
                     )
                     .listRowBackground(Color.clear)
                 }
@@ -172,7 +172,7 @@ struct ServerListView: View {
     private func relayRow(_ target: RelayPairedTarget) -> some View {
         let isActive = activeIdentity == StartupConnectionIdentity(kind: .relay, id: target.id)
         let isApproved = target.status == .approved
-        let status = isApproved ? "Mercury Relay · Ready" : "Waiting for host approval"
+        let status = isApproved ? "Relay · Ready" : "Waiting for host approval"
         return Button {
             guard isApproved else { return }
             onSelectRelay(target)

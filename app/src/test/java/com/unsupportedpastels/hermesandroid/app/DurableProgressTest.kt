@@ -2,13 +2,13 @@ package com.unsupportedpastels.hermesandroid.app
 
 import com.unsupportedpastels.hermesandroid.gateway.HermesChatEvent
 import com.unsupportedpastels.hermesandroid.gateway.RuntimeSessionId
-import com.unsupportedpastels.mercury.core.progress.ProgressObservation
+import com.unsupportedpastels.ariel.core.progress.ProgressObservation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Reduction itself is proven in `shared/mercury-core`; this covers only the
+ * Reduction itself is proven in `shared/ariel-core`; this covers only the
  * Android event-model mapping that feeds it.
  */
 class DurableProgressTest {

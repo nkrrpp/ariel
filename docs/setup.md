@@ -105,7 +105,7 @@ Install:
 ```bash
 xcode-select --install            # or install Xcode from the App Store and open it once
 brew install xcodegen             # generates ios/Mercury.xcodeproj from ios/project.yml
-brew install openjdk@17           # the Xcode pre-build phase runs ./gradlew to link MercuryCore
+brew install openjdk@17           # the Xcode pre-build phase runs ./gradlew to link ArielCore
 ```
 
 Homebrew's `openjdk@17` is keg-only; follow its caveat so `java` is on `PATH` (or export `JAVA_HOME`) in the shell that launches Xcode or `xcodebuild`:

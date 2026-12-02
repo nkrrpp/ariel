@@ -3,7 +3,7 @@ import Observation
 import CoreFoundation
 import Security
 import MercuryNotificationPreviewKit
-import MercuryCore
+import ArielCore
 
 /// Native APNs lifecycle only. Tokens travel exclusively in authenticated Relay RPCs.
 @MainActor @Observable
@@ -113,7 +113,7 @@ final class RelayPushCoordinator {
         self.init(defaults: defaults, environment: sandbox ? "sandbox" : "production", now: now)
     }
     nonisolated static func environmentValue(_ value: String?) -> String? {
-        MercuryCore.PushEnvironmentPolicy.shared.canonicalValue(value: value)
+        ArielCore.PushEnvironmentPolicy.shared.canonicalValue(value: value)
     }
     nonisolated static func tokenHex(_ data: Data) -> String { data.map { String(format: "%02x", $0) }.joined() }
     nonisolated static func validWake(_ value: String) -> Bool {
@@ -126,15 +126,15 @@ final class RelayPushCoordinator {
         return wake
     }
     nonisolated static func supports(_ status: [String: Any]) -> Bool {
-        MercuryCore.RelayPushRoutePolicy.shared.supports(status: sharedPushStatus(status))
+        ArielCore.RelayPushRoutePolicy.shared.supports(status: sharedPushStatus(status))
     }
     nonisolated static func supportsSessionResolution(_ status: [String: Any]) -> Bool {
-        MercuryCore.RelayPushRoutePolicy.shared.supportsSessionResolution(status: sharedPushStatus(status))
+        ArielCore.RelayPushRoutePolicy.shared.supportsSessionResolution(status: sharedPushStatus(status))
     }
     nonisolated static func genericRegisterVersion(_ status: [String: Any], environment: String) -> Int {
         let data = try? JSONSerialization.data(withJSONObject: status)
         let json = data.flatMap { String(data: $0, encoding: .utf8) }
-        return Int(MercuryCore.PushEnvironmentPolicy.shared.genericRegisterVersionJson(
+        return Int(ArielCore.PushEnvironmentPolicy.shared.genericRegisterVersionJson(
             environmentValue: environment, legacySupported: supports(status), statusJson: json
         ))
     }
@@ -170,7 +170,7 @@ final class RelayPushCoordinator {
     nonisolated static func resolvedSessionRoute(_ result: [String: Any]) -> ResolvedSessionRoute? {
         var wire = result
         wire["resolved"] = sharedPushValue(result["resolved"])
-        guard let route = MercuryCore.RelayPushRoutePolicy.shared.resolvedSessionRoute(result: wire) else { return nil }
+        guard let route = ArielCore.RelayPushRoutePolicy.shared.resolvedSessionRoute(result: wire) else { return nil }
         return ResolvedSessionRoute(durableSessionID: route.durableSessionId, profile: route.profile)
     }
     // Foundation's NSNumber can bridge numeric 1 as Bool. Preserve its JSON type

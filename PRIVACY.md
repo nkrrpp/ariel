@@ -19,7 +19,7 @@ Transcript tails are not stored unless you opt in under Settings. Opted-in trans
 
 Host-file contents are downloaded only after an explicit preview, play, save, or share action. Save uses Android's user-selected document destination. Share creates a bounded temporary file in app-private cache and exposes only that file through a one-time Android content-URI grant; Android may later evict the cache file.
 
-On iOS, content you send to Mercury from another app through the **Add to Mercury** share extension is staged in the app's private App Group container (`group.com.unsupportedpastels.mercury`) until you review it in the composer; the extension itself holds no server credentials and sends nothing. Relay pairings on iOS (the relay origin, the host's public key, and this device's pairing key) are kept in their own Keychain service, separate from server credentials, and are deleted when you remove the pairing.
+On iOS, content you send to Mercury from another app through the **Add to Mercury** share extension is staged in the app's private App Group container (`group.com.unsupportedpastels.ariel`) until you review it in the composer; the extension itself holds no server credentials and sends nothing. Relay pairings on iOS (the relay origin, the host's public key, and this device's pairing key) are kept in their own Keychain service, separate from server credentials, and are deleted when you remove the pairing.
 
 ## Voice
 
@@ -35,7 +35,7 @@ On iOS, content you send to Mercury from another app through the **Add to Mercur
 
 Mercury sends conversation data to the Hermes server origin you configure in the app or, when you explicitly enable Relay, through the end-to-end encrypted route described below. Optional Relay notifications additionally use Apple's Push Notification service (APNs) and Mercury's hosted notification router as described under iOS notifications. Mercury does not include analytics, advertising, tracking, or telemetry SDKs.
 
-If you explicitly pair the optional **Mercury Relay** mode on Android or iOS, traffic to your host additionally passes through a hosted relay router. For session transport, that router sees opaque routing metadata (a random installation route and connection role) plus end-to-end encrypted ciphertext; it cannot read prompts, transcripts, credentials, or session content. Optional push notifications require additional delivery records described below, not stored conversation plaintext. Relay mode is never required and its device-only encrypted pairings can be removed at any time.
+If you explicitly pair the optional **Relay** mode on Android or iOS, traffic to your host additionally passes through a hosted relay router. For session transport, that router sees opaque routing metadata (a random installation route and connection role) plus end-to-end encrypted ciphertext; it cannot read prompts, transcripts, credentials, or session content. Optional push notifications require additional delivery records described below, not stored conversation plaintext. Relay mode is never required and its device-only encrypted pairings can be removed at any time.
 
 When you explicitly choose device dictation, the platform speech-recognition service may capture and process audio under its own privacy policy. Mercury does not persist the recording.
 
@@ -53,7 +53,7 @@ On Android, Mercury does not request location, contacts, camera, or storage-wide
 
 ## iOS permissions
 
-- **Camera** — requested only when you choose to scan a Mercury Relay pairing QR code; the frames are decoded on the device and are never stored or uploaded.
+- **Camera** — requested only when you choose to scan a Relay pairing QR code; the frames are decoded on the device and are never stored or uploaded.
 - **Microphone and speech recognition** — voice dictation into the composer, requested only when you first start dictating.
 - **Notifications** — optional; see below.
 - **Local network** — plain-HTTP connections are allowed only to local-network servers you enter explicitly; cleartext to public hosts stays blocked.

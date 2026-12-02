@@ -20,8 +20,8 @@ import com.unsupportedpastels.hermesandroid.gateway.ChatMessageRole
 import com.unsupportedpastels.hermesandroid.gateway.ChatSessionSnapshot
 import com.unsupportedpastels.hermesandroid.gateway.TranscriptPresentation
 import com.unsupportedpastels.hermesandroid.theme.HermesAndroidTheme
-import com.unsupportedpastels.mercury.core.transcript.TranscriptRow
-import com.unsupportedpastels.mercury.core.transcript.TranscriptSnapshot
+import com.unsupportedpastels.ariel.core.transcript.TranscriptRow
+import com.unsupportedpastels.ariel.core.transcript.TranscriptSnapshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Rule

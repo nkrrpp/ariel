@@ -1,9 +1,9 @@
 package com.unsupportedpastels.hermesandroid.gateway
 
-import com.unsupportedpastels.mercury.core.transcript.ChatEvent
-import com.unsupportedpastels.mercury.core.transcript.ChatEventDecoder
-import com.unsupportedpastels.mercury.core.transcript.ToolRowState
-import com.unsupportedpastels.mercury.core.transcript.TranscriptEngine
+import com.unsupportedpastels.ariel.core.transcript.ChatEvent
+import com.unsupportedpastels.ariel.core.transcript.ChatEventDecoder
+import com.unsupportedpastels.ariel.core.transcript.ToolRowState
+import com.unsupportedpastels.ariel.core.transcript.TranscriptEngine
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json

@@ -1,5 +1,5 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 // MARK: - Response models
 
@@ -77,9 +77,9 @@ struct TranscriptMessage: Equatable, Decodable {
 struct SessionsClient {
 
     /// Session metadata can legitimately exceed the generic 64 KiB transport
-    /// cap. Keep this endpoint-specific bound aligned through MercuryCore.
+    /// cap. Keep this endpoint-specific bound aligned through ArielCore.
     private static let maxSessionListResponseBytes = Int(
-        MercuryCore.SessionResponseLimits.shared.SESSION_LIST_MAX_BYTES
+        ArielCore.SessionResponseLimits.shared.SESSION_LIST_MAX_BYTES
     )
 
     /// Transcript rows can carry tool/reasoning metadata and legitimately
@@ -253,7 +253,7 @@ private struct SessionSearchRow: Decodable {
 /// Raw metadata is consumed immediately and never persisted outside the server transcript.
 struct TranscriptProgressPage {
     let messages: [TranscriptMessage]
-    let progress: MercuryCore.DurableProgress
+    let progress: ArielCore.DurableProgress
 
     static func decode(_ data: Data) throws -> Self {
         let messages = try JSONDecoder().decode(TranscriptEnvelope.self, from: data).messages

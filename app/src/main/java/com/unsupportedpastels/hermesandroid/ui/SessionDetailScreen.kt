@@ -10,8 +10,8 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.mutableLongStateOf
 import kotlinx.coroutines.delay
-import com.unsupportedpastels.mercury.core.activity.ActivityLineInput
-import com.unsupportedpastels.mercury.core.activity.ActivityLinePolicy
+import com.unsupportedpastels.ariel.core.activity.ActivityLineInput
+import com.unsupportedpastels.ariel.core.activity.ActivityLinePolicy
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -133,7 +133,7 @@ import com.unsupportedpastels.hermesandroid.connection.SlashCompletionState
 import com.unsupportedpastels.hermesandroid.gateway.ChatMessageRole
 import com.unsupportedpastels.hermesandroid.gateway.CacheSource
 import com.unsupportedpastels.hermesandroid.gateway.ChatConnectionPhase
-import com.unsupportedpastels.mercury.core.activity.ElapsedLabel
+import com.unsupportedpastels.ariel.core.activity.ElapsedLabel
 import com.unsupportedpastels.hermesandroid.gateway.ChatSessionSnapshot
 import com.unsupportedpastels.hermesandroid.gateway.UnsupportedBlockingKind
 import com.unsupportedpastels.hermesandroid.gateway.SlashCompletionItem
@@ -145,12 +145,12 @@ import com.unsupportedpastels.hermesandroid.files.HostFileListing
 import com.unsupportedpastels.hermesandroid.theme.LocalHermesSemanticColors
 import kotlinx.coroutines.launch
 import com.unsupportedpastels.hermesandroid.R
-import com.unsupportedpastels.mercury.core.composer.AnnotatedBlock
-import com.unsupportedpastels.mercury.core.composer.BlockAnnotation
-import com.unsupportedpastels.mercury.core.composer.BlockAnnotationPolicy
-import com.unsupportedpastels.mercury.core.composer.ComposerAction
-import com.unsupportedpastels.mercury.core.composer.ComposerRejection
-import com.unsupportedpastels.mercury.core.composer.ComposerRoutingPolicy
+import com.unsupportedpastels.ariel.core.composer.AnnotatedBlock
+import com.unsupportedpastels.ariel.core.composer.BlockAnnotation
+import com.unsupportedpastels.ariel.core.composer.BlockAnnotationPolicy
+import com.unsupportedpastels.ariel.core.composer.ComposerAction
+import com.unsupportedpastels.ariel.core.composer.ComposerRejection
+import com.unsupportedpastels.ariel.core.composer.ComposerRoutingPolicy
 
 private data class PendingComposerSend(
     val draft: String,
@@ -239,8 +239,8 @@ internal fun SessionDetailScreen(
     onBranchSession: (Int?, String?) -> Unit,
     showBack: Boolean,
     onBack: () -> Unit,
-    connectionState: com.unsupportedpastels.mercury.core.connection.ConnectionDotState =
-        com.unsupportedpastels.mercury.core.connection.ConnectionDotState.Connected,
+    connectionState: com.unsupportedpastels.ariel.core.connection.ConnectionDotState =
+        com.unsupportedpastels.ariel.core.connection.ConnectionDotState.Connected,
     onConnectionClick: () -> Unit = {},
     onLoadManagedImage: suspend (String) -> Result<ByteArray>,
     onLoadManagedVideo: (suspend (String) -> Result<ManagedVideoMedia>)? = null,

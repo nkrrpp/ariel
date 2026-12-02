@@ -1,5 +1,5 @@
 import SwiftUI
-import MercuryCore
+import ArielCore
 
 /// Live session list backed by `GET /api/profiles/sessions`. Loads on
 /// appear, supports pull-to-refresh, and keeps the previous rows (with an
@@ -70,8 +70,8 @@ struct SessionListView: View {
 
     /// `is:pinned` / `is:archived` come out of the same box as on Android
     /// (shared grammar); the remainder is the text query.
-    private var searchFilter: MercuryCore.SessionListFilterSpec {
-        MercuryCore.SessionListFilterPolicy.shared.parse(value: searchQuery)
+    private var searchFilter: ArielCore.SessionListFilterSpec {
+        ArielCore.SessionListFilterPolicy.shared.parse(value: searchQuery)
     }
 
     private var mergedSearchResults: [SessionSearchResult] {
@@ -587,7 +587,7 @@ struct SessionListView: View {
 
     private func scheduleSearch(_ rawValue: String) {
         searchTask?.cancel()
-        let query = MercuryCore.SessionListFilterPolicy.shared.parse(value: rawValue).query
+        let query = ArielCore.SessionListFilterPolicy.shared.parse(value: rawValue).query
         // Android parity: the server transcript search runs only from two
         // trimmed characters; shorter queries still filter the local list.
         guard query.count >= Self.minimumServerSearchLength else {

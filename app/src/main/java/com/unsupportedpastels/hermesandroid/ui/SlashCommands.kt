@@ -1,7 +1,7 @@
 package com.unsupportedpastels.hermesandroid.ui
 
 import com.unsupportedpastels.hermesandroid.gateway.SlashCompletionItem
-import com.unsupportedpastels.mercury.core.slash.SlashCommandPolicy
+import com.unsupportedpastels.ariel.core.slash.SlashCommandPolicy
 
 /**
  * Slash-command predicates and completion application now decide in the

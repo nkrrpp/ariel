@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-import MercuryCore
+import ArielCore
 @testable import Mercury
 
 final class SessionActivityParityTests: XCTestCase {
@@ -39,7 +39,7 @@ final class SessionActivityParityTests: XCTestCase {
     @MainActor
     func testHistoricalAndOtherRuntimeToolsCannotRefreshProgress() throws {
         let state = state()
-        let snapshot = try XCTUnwrap(MercuryCore.DurableProgressBridge.shared.liveSnapshotJson(payloadJson: snapshotJSON))
+        let snapshot = try XCTUnwrap(ArielCore.DurableProgressBridge.shared.liveSnapshotJson(payloadJson: snapshotJSON))
         state.observeProgress(.toolComplete(sessionID: "runtime", toolID: "a", name: "todo_list", summary: "reported", progressSnapshot: snapshot), atMillis: 10)
         let before = state.progress
         state.observeProgress(.toolStart(sessionID: "other", toolID: "b", name: "terminal", context: nil), atMillis: 20)
@@ -51,7 +51,7 @@ final class SessionActivityParityTests: XCTestCase {
     @MainActor
     func testRejectedSendRestoresHistoryButNewObservationWins() throws {
         let state = state()
-        let snapshot = try XCTUnwrap(MercuryCore.DurableProgressBridge.shared.liveSnapshotJson(payloadJson: snapshotJSON))
+        let snapshot = try XCTUnwrap(ArielCore.DurableProgressBridge.shared.liveSnapshotJson(payloadJson: snapshotJSON))
         state.progress = snapshot
         let previous = state.progress
         state.progress = state.progress.beginTurn(atEpochMillis: 100)
@@ -127,16 +127,16 @@ final class SessionActivityParityTests: XCTestCase {
     }
 
     func testExportedQuietHoldAndTimerFormatting() {
-        let thinking = MercuryCore.ActivityLineState(kind: .working, label: "Thinking", animated: true, showTimer: true)
-        let writing = MercuryCore.ActivityLineState(kind: .working, label: "Writing", animated: true, showTimer: true)
-        var held = MercuryCore.ActivityLineHoldState(shown: thinking, candidate: nil, candidateSinceMillis: 0)
-        held = MercuryCore.ActivityLineHold.shared.step(previous: held, candidate: writing, nowMillis: 10)
+        let thinking = ArielCore.ActivityLineState(kind: .working, label: "Thinking", animated: true, showTimer: true)
+        let writing = ArielCore.ActivityLineState(kind: .working, label: "Writing", animated: true, showTimer: true)
+        var held = ArielCore.ActivityLineHoldState(shown: thinking, candidate: nil, candidateSinceMillis: 0)
+        held = ArielCore.ActivityLineHold.shared.step(previous: held, candidate: writing, nowMillis: 10)
         XCTAssertEqual(held.shown?.label, "Thinking")
-        held = MercuryCore.ActivityLineHold.shared.step(previous: held, candidate: writing, nowMillis: 1210)
+        held = ArielCore.ActivityLineHold.shared.step(previous: held, candidate: writing, nowMillis: 1210)
         XCTAssertEqual(held.shown?.label, "Writing")
-        let hidden = MercuryCore.ActivityLineState(kind: .hidden, label: "", animated: false, showTimer: false)
-        held = MercuryCore.ActivityLineHold.shared.step(previous: held, candidate: hidden, nowMillis: 1211)
+        let hidden = ArielCore.ActivityLineState(kind: .hidden, label: "", animated: false, showTimer: false)
+        held = ArielCore.ActivityLineHold.shared.step(previous: held, candidate: hidden, nowMillis: 1211)
         XCTAssertEqual(held.shown?.kind, .hidden)
-        XCTAssertEqual(MercuryCore.ActivityLinePolicy.shared.formatElapsed(seconds: 65), "1:05")
+        XCTAssertEqual(ArielCore.ActivityLinePolicy.shared.formatElapsed(seconds: 65), "1:05")
     }
 }

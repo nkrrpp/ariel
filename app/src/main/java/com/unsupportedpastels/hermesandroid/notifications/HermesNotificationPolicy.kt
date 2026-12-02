@@ -1,8 +1,8 @@
 package com.unsupportedpastels.hermesandroid.notifications
 
 import com.unsupportedpastels.hermesandroid.app.DurableSessionId
-import com.unsupportedpastels.mercury.core.notifications.NotificationTextPolicy
-import com.unsupportedpastels.mercury.core.notifications.NotificationVisibilityPolicy
+import com.unsupportedpastels.ariel.core.notifications.NotificationTextPolicy
+import com.unsupportedpastels.ariel.core.notifications.NotificationVisibilityPolicy
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -29,7 +29,7 @@ internal fun shouldPostSessionNotification(
     visibility: SessionNotificationVisibility,
 ): Boolean = NotificationVisibilityPolicy.shouldPost(
     sessionId.value,
-    com.unsupportedpastels.mercury.core.notifications.SessionNotificationVisibility(
+    com.unsupportedpastels.ariel.core.notifications.SessionNotificationVisibility(
         appForeground = visibility.appForeground,
         windowFocused = visibility.windowFocused,
         visibleSessionId = visibility.visibleSessionId?.value,

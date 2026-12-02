@@ -108,7 +108,7 @@ android {
     sourceSets {
         // The adapter-parity corpora are owned by the shared core's common
         // tests; Android and iOS both read that single copy.
-        getByName("test").resources.srcDir("../shared/mercury-core/src/commonTest/resources")
+        getByName("test").resources.srcDir("../shared/ariel-core/src/commonTest/resources")
     }
 }
 
@@ -118,7 +118,7 @@ kotlin {
 
 dependencies {
   // Shared KMP contract core (see AGENTS.md, cross-platform rule)
-  implementation(project(":shared:mercury-core"))
+  implementation(project(":shared:ariel-core"))
 
   val composeBom = platform(libs.androidx.compose.bom)
   implementation(composeBom)

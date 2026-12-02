@@ -1,5 +1,5 @@
 import Foundation
-import MercuryCore
+import ArielCore
 import CryptoKit
 import Security
 #if canImport(Darwin)
@@ -15,9 +15,9 @@ public enum PushPreviewConstants {
     public static let maxBodyBytes = 640
     public static let maxRouteSessionBytes = 128
     public static let maxRouteProfileBytes = 64
-    public static let keychainService = "com.unsupportedpastels.mercury.preview-keys"
+    public static let keychainService = "com.unsupportedpastels.ariel.preview-keys"
     public static var accessGroup: String { (Bundle.main.object(forInfoDictionaryKey: "MercuryPreviewKeychainAccessGroup") as? String) ?? "" }
-    public static let appGroup = "group.com.unsupportedpastels.mercury"
+    public static let appGroup = "group.com.unsupportedpastels.ariel"
 }
 
 public enum PushPreviewFailure: String, Error { case malformedEnvelope, unavailableKey, authentication, malformedPlaintext, invalidTime, replay }

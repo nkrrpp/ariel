@@ -1,16 +1,16 @@
 package com.unsupportedpastels.hermesandroid.app
 
 import com.unsupportedpastels.hermesandroid.gateway.HermesChatEvent
-import com.unsupportedpastels.mercury.core.progress.ProgressObservation
+import com.unsupportedpastels.ariel.core.progress.ProgressObservation
 
 /**
  * Native wiring only. Decoding, reduction and reconciliation live in
- * `shared/mercury-core` so iOS consumes the same policy instead of a copy;
+ * `shared/ariel-core` so iOS consumes the same policy instead of a copy;
  * this file maps the Android event model onto the shared observation alphabet.
  */
-typealias DurableProgress = com.unsupportedpastels.mercury.core.progress.DurableProgress
+typealias DurableProgress = com.unsupportedpastels.ariel.core.progress.DurableProgress
 
-typealias ProgressToolEvidence = com.unsupportedpastels.mercury.core.progress.ProgressToolEvidence
+typealias ProgressToolEvidence = com.unsupportedpastels.ariel.core.progress.ProgressToolEvidence
 
 /** Android events carry replay and snapshot fields the shared event alphabet does not. */
 fun HermesChatEvent.toProgressObservation(): ProgressObservation = when (this) {

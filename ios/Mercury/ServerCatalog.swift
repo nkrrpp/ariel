@@ -1,13 +1,13 @@
 import Foundation
-import MercuryCore
+import ArielCore
 import Security
 
 /// Hard limits for the local server picker. Catalog rows contain UI metadata
 /// only; credentials remain in `KeychainCredentialStore` under their normalized
 /// origin and are never read or copied by this module.
 enum ServerCatalogPolicy {
-    static let maxEntries = Int(MercuryCore.ServerCatalogPolicy.shared.MAX_ENTRIES)
-    static let maxLabelCharacters = Int(MercuryCore.ServerCatalogPolicy.shared.MAX_LABEL_CHARS)
+    static let maxEntries = Int(ArielCore.ServerCatalogPolicy.shared.MAX_ENTRIES)
+    static let maxLabelCharacters = Int(ArielCore.ServerCatalogPolicy.shared.MAX_LABEL_CHARS)
     static let maxPersistedBytes = 64 * 1024
     static let maxDecodedEntries = maxEntries * 2
 }
@@ -104,7 +104,7 @@ final class UserDefaultsLegacyServerOrigin: LegacyServerOriginPersisting, @unche
 /// separate from the token service, preserving origin-scoped credential
 /// isolation even while server rows are renamed, reordered, or removed.
 struct KeychainServerCatalogPersistence: ServerCatalogPersisting {
-    private static let service = "com.unsupportedpastels.mercury.server-catalog"
+    private static let service = "com.unsupportedpastels.ariel.server-catalog"
     private static let account = "catalog-v1"
 
     func readCatalogData() throws -> Data? {
@@ -300,10 +300,10 @@ actor ServerCatalogStore {
         return ServerCatalog(entries: entries, activeID: catalog.activeID)
     }
 
-    /// Eviction order is the shared decision (`MercuryCore.ServerCatalogPolicy`).
+    /// Eviction order is the shared decision (`ArielCore.ServerCatalogPolicy`).
     private static func bounded(_ input: ServerCatalog) -> ServerCatalog {
         let activeIndex = input.activeID.flatMap { id in input.entries.firstIndex(where: { $0.id == id }) }
-        let retained = MercuryCore.ServerCatalogPolicy.shared.retainedIndices(
+        let retained = ArielCore.ServerCatalogPolicy.shared.retainedIndices(
             lastUsedEpochSeconds: input.entries.map { $0.lastUsedEpochSeconds.map { KotlinLong(value: $0) } },
             activeIndex: activeIndex.map { KotlinInt(value: Int32($0)) },
             maxEntries: Int32(ServerCatalogPolicy.maxEntries)

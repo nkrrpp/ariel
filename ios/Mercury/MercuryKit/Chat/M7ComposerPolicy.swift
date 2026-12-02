@@ -1,5 +1,5 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 /// Deterministic composer routing for M7. The view performs RPCs, while this
 /// policy guarantees that local commands never leak into `prompt.submit`.
@@ -22,24 +22,24 @@ struct M7ComposerPolicy {
         case reject(Rejection)
     }
 
-    /// Routing is the shared decision (`MercuryCore.ComposerRoutingPolicy`);
+    /// Routing is the shared decision (`ArielCore.ComposerRoutingPolicy`);
     /// this maps its sealed result onto the Swift action.
     static func route(draft: String, turnActive: Bool, hasAttachments: Bool) -> Action {
-        let action = MercuryCore.ComposerRoutingPolicy.shared.route(
+        let action = ArielCore.ComposerRoutingPolicy.shared.route(
             draft: draft, turnActive: turnActive, hasAttachments: hasAttachments
         )
         switch action {
-        case let submit as MercuryCore.ComposerActionSubmit:
+        case let submit as ArielCore.ComposerActionSubmit:
             return .submit(text: submit.text)
-        case let queue as MercuryCore.ComposerActionQueue:
+        case let queue as ArielCore.ComposerActionQueue:
             return .queue(text: queue.text)
-        case let steer as MercuryCore.ComposerActionSteer:
+        case let steer as ArielCore.ComposerActionSteer:
             return .steer(text: steer.text)
-        case is MercuryCore.ComposerActionOpenModelPicker:
+        case is ArielCore.ComposerActionOpenModelPicker:
             return .openModelPicker
-        case let reasoning as MercuryCore.ComposerActionSetReasoning:
+        case let reasoning as ArielCore.ComposerActionSetReasoning:
             return .setReasoning(effort: reasoning.effort)
-        case let reject as MercuryCore.ComposerActionReject:
+        case let reject as ArielCore.ComposerActionReject:
             switch reject.reason.name {
             case "BlankSteer": return .reject(.blankSteer)
             case "NoActiveTurnToSteer": return .reject(.noActiveTurnToSteer)
@@ -63,7 +63,7 @@ struct M7ComposerPolicy {
     /// is active and the composer is empty. Typing guidance restores the
     /// active-turn send/steer affordance without adding a second stop control.
     static func shouldShowStopButton(isSending: Bool, turnActive: Bool, draft: String) -> Bool {
-        MercuryCore.ComposerRoutingPolicy.shared.shouldShowStopButton(
+        ArielCore.ComposerRoutingPolicy.shared.shouldShowStopButton(
             isSending: isSending, turnActive: turnActive, draft: draft
         )
     }
@@ -73,7 +73,7 @@ struct M7ComposerPolicy {
     /// Before acceptance, restoring the draft is still the safe data-preserving
     /// behavior for validation or transport failures.
     static func shouldRestoreDraftAfterSubmissionFailure(submissionAccepted: Bool) -> Bool {
-        MercuryCore.ComposerRoutingPolicy.shared.shouldRestoreDraftAfterSubmissionFailure(
+        ArielCore.ComposerRoutingPolicy.shared.shouldRestoreDraftAfterSubmissionFailure(
             submissionAccepted: submissionAccepted
         )
     }

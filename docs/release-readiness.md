@@ -27,7 +27,7 @@ Gates (run locally, also enforced by CI):
 
 ```bash
 ./gradlew testDebugUnitTest lintDebug assembleDebug validateDebugScreenshotTest
-./gradlew :shared:mercury-core:check
+./gradlew :shared:ariel-core:check
 ```
 
 Release build:
@@ -42,7 +42,7 @@ Release build:
   `publish_to_play` checked once the `PLAY_SERVICE_ACCOUNT_JSON` secret
   exists. It targets the internal track for package
   `com.unsupportedpastels.hermesandroid` (kept for Play continuity; the iOS
-  bundle is `com.unsupportedpastels.mercury`).
+  bundle is `com.unsupportedpastels.ariel`).
 - Release builds are not minified (`isMinifyEnabled = false`); enabling R8
   requires reviewing `app/proguard-rules.pro` first.
 - Device check before publishing: install the signed APK on a phone and, if
@@ -54,7 +54,7 @@ Release build:
 Gates (run on a Mac with Xcode; the same command runs in `iOS CI`):
 
 ```bash
-./gradlew :shared:mercury-core:check
+./gradlew :shared:ariel-core:check
 cd ios && xcodegen generate && xcodebuild -project Mercury.xcodeproj -scheme Mercury \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' build test
 ```

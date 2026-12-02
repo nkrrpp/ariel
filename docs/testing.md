@@ -18,10 +18,10 @@ The complete pre-handoff gate is:
 
 ```bash
 git diff --check && \
-./gradlew testDebugUnitTest lintDebug assembleDebug validateDebugScreenshotTest :shared:mercury-core:check
+./gradlew testDebugUnitTest lintDebug assembleDebug validateDebugScreenshotTest :shared:ariel-core:check
 ```
 
-`:shared:mercury-core:check` runs the Kotlin Multiplatform core's common tests through the Android host-test target, so it works on Linux. It does not build the Apple framework; any change under `shared/` or `ios/` also needs the iOS gate below.
+`:shared:ariel-core:check` runs the Kotlin Multiplatform core's common tests through the Android host-test target, so it works on Linux. It does not build the Apple framework; any change under `shared/` or `ios/` also needs the iOS gate below.
 
 ## iOS gate
 
@@ -32,7 +32,7 @@ cd ios && xcodegen generate && xcodebuild -project Mercury.xcodeproj -scheme Mer
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' build test
 ```
 
-The `Mercury` scheme builds the app (its pre-build phase links `MercuryCore` via Gradle) and runs the hermetic `MercuryTests` bundle: no network, no ActivityKit, no timers, with the shared-core parity corpora bundled as test resources. `MercuryLiveTests` (operator-supplied Hermes origin and Nous Portal) and `MercuryUITests` (XCUITest driver) are separate schemes that are never part of the default gate. CI runs the same command on `macos-latest` for changes under `ios/`, `shared/`, or the Gradle files, picking the newest available iPhone simulator when `iPhone 17 Pro` is absent.
+The `Mercury` scheme builds the app (its pre-build phase links `ArielCore` via Gradle) and runs the hermetic `MercuryTests` bundle: no network, no ActivityKit, no timers, with the shared-core parity corpora bundled as test resources. `MercuryLiveTests` (operator-supplied Hermes origin and Nous Portal) and `MercuryUITests` (XCUITest driver) are separate schemes that are never part of the default gate. CI runs the same command on `macos-latest` for changes under `ios/`, `shared/`, or the Gradle files, picking the newest available iPhone simulator when `iPhone 17 Pro` is absent.
 
 ## Fake Hermes contract rig
 

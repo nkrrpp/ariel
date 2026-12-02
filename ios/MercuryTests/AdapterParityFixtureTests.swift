@@ -1,12 +1,12 @@
 import Foundation
-import MercuryCore
+import ArielCore
 import XCTest
 @testable import Mercury
 
 /// Cross-platform adapter parity against the canonical shared corpus.
 ///
-/// The JSON is sourced from shared/mercury-core test resources. These tests
-/// deliberately use MercuryCore's exported framework decoder and reducer
+/// The JSON is sourced from shared/ariel-core test resources. These tests
+/// deliberately use ArielCore's exported framework decoder and reducer
 /// facade, not a Swift-only reimplementation.
 final class AdapterParityFixtureTests: XCTestCase {
     private typealias Object = [String: Any]
@@ -39,7 +39,7 @@ final class AdapterParityFixtureTests: XCTestCase {
         try XCTUnwrap(records.first { $0["id"] as? String == id }, "missing fixture event \(id)")
     }
 
-    private func decodedSharedEvent(_ record: Object, defaultSessionID: String) throws -> MercuryCore.ChatEvent? {
+    private func decodedSharedEvent(_ record: Object, defaultSessionID: String) throws -> ArielCore.ChatEvent? {
         let type = try XCTUnwrap(record["type"] as? String)
         let sessionID = (record["session_id"] as? String) ?? defaultSessionID
         let payloadJSON: String
@@ -52,7 +52,7 @@ final class AdapterParityFixtureTests: XCTestCase {
                 encoding: .utf8
             )!
         }
-        return MercuryCore.ChatEventDecoder.shared.decode(
+        return ArielCore.ChatEventDecoder.shared.decode(
             type: type,
             sessionId: sessionID,
             payloadJson: payloadJSON
@@ -80,7 +80,7 @@ final class AdapterParityFixtureTests: XCTestCase {
             let shared = try XCTUnwrap(decodedSharedEvent(record, defaultSessionID: sessionID))
             let native = try XCTUnwrap(ChatEvent(shared: shared), "Swift adapter rejected \(record["id"] ?? "unknown")")
             // TranscriptState.apply converts the Swift enum back into the
-            // exported shared event type before invoking MercuryCore.reducer.
+            // exported shared event type before invoking ArielCore.reducer.
             var state = TranscriptState()
             state.apply(native)
         }

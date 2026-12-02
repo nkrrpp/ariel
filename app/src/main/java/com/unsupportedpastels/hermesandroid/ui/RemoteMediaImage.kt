@@ -113,10 +113,10 @@ internal fun resolveHostToAddresses(host: String): List<InetAddress> =
     runCatching { InetAddress.getAllByName(host).toList() }.getOrElse { emptyList() }
 
 internal fun validateGatewayVideoPath(value: String): Boolean =
-    com.unsupportedpastels.mercury.core.artifacts.ManagedVideoPolicy.isManagedVideoPath(value)
+    com.unsupportedpastels.ariel.core.artifacts.ManagedVideoPolicy.isManagedVideoPath(value)
 
 internal fun validateGatewayMediaPath(value: String): Boolean =
-    com.unsupportedpastels.mercury.core.artifacts.ManagedImagePolicy.isManagedImagePath(value)
+    com.unsupportedpastels.ariel.core.artifacts.ManagedImagePolicy.isManagedImagePath(value)
 
 internal fun HttpClientConfig<*>.configureRemoteImageHttpClient() {
     followRedirects = false

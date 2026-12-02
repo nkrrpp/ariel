@@ -1,12 +1,12 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 /// Facade over the shared KMP core's NotificationTextPolicy
-/// (shared/mercury-core): previews, headings, wire status mapping, and
+/// (shared/ariel-core): previews, headings, wire status mapping, and
 /// fallback prompts are decided once for both clients. The Swift API and
 /// call sites are unchanged.
 enum NotificationTextPolicy {
-    private static let core = MercuryCore.NotificationTextPolicy.shared
+    private static let core = ArielCore.NotificationTextPolicy.shared
 
     /// Shown when a blocking approval request carries no prompt text.
     static let approvalFallback = core.APPROVAL_FALLBACK
@@ -17,7 +17,7 @@ enum NotificationTextPolicy {
 
     static func finalResponsePreview(
         _ text: String,
-        maxLines: Int = Int(MercuryCore.NotificationTextPolicy.shared.DEFAULT_PREVIEW_LINES)
+        maxLines: Int = Int(ArielCore.NotificationTextPolicy.shared.DEFAULT_PREVIEW_LINES)
     ) -> String {
         core.finalResponsePreview(text: text, maxLines: Int32(maxLines))
     }
@@ -50,17 +50,17 @@ enum NotificationTextPolicy {
 }
 
 private extension CompletionStatus {
-    init(_ core: MercuryCore.CompletionStatus) {
-        if core == MercuryCore.CompletionStatus.failed {
+    init(_ core: ArielCore.CompletionStatus) {
+        if core == ArielCore.CompletionStatus.failed {
             self = .failed
-        } else if core == MercuryCore.CompletionStatus.cancelled {
+        } else if core == ArielCore.CompletionStatus.cancelled {
             self = .cancelled
         } else {
             self = .finished
         }
     }
 
-    var core: MercuryCore.CompletionStatus {
+    var core: ArielCore.CompletionStatus {
         switch self {
         case .finished: return .finished
         case .failed: return .failed

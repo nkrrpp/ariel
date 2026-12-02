@@ -1,5 +1,5 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 // MARK: - Staging byte-cap errors
 
@@ -19,14 +19,14 @@ struct AttachmentTooLargeError: Error, Equatable, Sendable {
 // MARK: - Attachment policy
 
 /// Facade over the shared KMP core's `AttachmentPolicy`
-/// (shared/mercury-core, AGENTS.md cross-platform rule): naming hygiene,
+/// (shared/ariel-core, AGENTS.md cross-platform rule): naming hygiene,
 /// image-vs-file routing, byte/count caps, and prompt-text assembly are
 /// decided once for both clients. This type keeps Mercury's existing
 /// Swift-native API — call sites and tests are unchanged — and converts
 /// to and from the framework's generated types at the boundary. Byte
 /// streaming and upload stay in Mercury's I/O layer.
 enum AttachmentPolicy {
-    private static let core = MercuryCore.AttachmentPolicy.shared
+    private static let core = ArielCore.AttachmentPolicy.shared
 
     static let maxAttachments = Int(core.MAX_ATTACHMENTS)
     static let maxImageBytes: Int64 = core.MAX_IMAGE_BYTES
@@ -67,7 +67,7 @@ enum AttachmentPolicy {
             existing: existing.map(\.coreCandidate),
             candidate: candidate.coreCandidate
         )
-        if let rejected = result as? MercuryCore.AttachmentAddResultRejected {
+        if let rejected = result as? ArielCore.AttachmentAddResultRejected {
             return .rejected(rejected.reason)
         }
         return .accepted
@@ -113,7 +113,7 @@ enum AttachmentPolicy {
     /// the original exception in userInfo; rebuild the Swift-native error.
     private static func asTooLargeError(_ error: Error) -> Error {
         let userInfo = (error as NSError).userInfo
-        if let kotlin = userInfo["KotlinException"] as? MercuryCore.AttachmentTooLargeException {
+        if let kotlin = userInfo["KotlinException"] as? ArielCore.AttachmentTooLargeException {
             return AttachmentTooLargeError(
                 attachmentName: kotlin.attachmentName,
                 capBytes: kotlin.capBytes,
@@ -125,19 +125,19 @@ enum AttachmentPolicy {
 }
 
 private extension AttachmentKind {
-    init(_ core: MercuryCore.AttachmentKind) {
-        self = core == MercuryCore.AttachmentKind.image ? .image : .file
+    init(_ core: ArielCore.AttachmentKind) {
+        self = core == ArielCore.AttachmentKind.image ? .image : .file
     }
 
-    var core: MercuryCore.AttachmentKind {
+    var core: ArielCore.AttachmentKind {
         self == .image ? .image : .file
     }
 }
 
 private extension StagedAttachment {
     /// The policy-relevant view; the picker item id is the dedup key.
-    var coreCandidate: MercuryCore.AttachmentCandidate {
-        MercuryCore.AttachmentCandidate(
+    var coreCandidate: ArielCore.AttachmentCandidate {
+        ArielCore.AttachmentCandidate(
             dedupKey: id,
             displayName: displayName,
             mimeType: mimeType,

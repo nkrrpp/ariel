@@ -1,5 +1,5 @@
 import SwiftUI
-import MercuryCore
+import ArielCore
 
 enum MessageMarkdownTableAlignment: Equatable {
     case leading
@@ -102,8 +102,8 @@ private func orderedListParts(_ content: String) -> (marker: String, text: Strin
 /// Parses the block structure that Foundation's inline markdown mode omits.
 /// Inline emphasis and links remain Foundation-owned at render time.
 func parseMessageMarkdown(_ source: String) -> [MessageMarkdownBlock] {
-    MercuryCore.MarkdownPresentationPolicy.shared.fencedSegments(source: source).flatMap { segment -> [MessageMarkdownBlock] in
-        if segment.kind == MercuryCore.MarkdownFenceSegmentKind.code {
+    ArielCore.MarkdownPresentationPolicy.shared.fencedSegments(source: source).flatMap { segment -> [MessageMarkdownBlock] in
+        if segment.kind == ArielCore.MarkdownFenceSegmentKind.code {
             return [.code(language: segment.language, code: segment.text)]
         }
         return parseMessageMarkdownText(segment.text)

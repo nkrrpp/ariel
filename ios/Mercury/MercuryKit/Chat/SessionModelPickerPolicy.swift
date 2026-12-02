@@ -1,5 +1,5 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 enum SessionModelPickerPolicy {
     /// Resolve only explicitly advertised capabilities for the model that the

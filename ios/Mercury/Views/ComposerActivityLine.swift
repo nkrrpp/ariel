@@ -1,17 +1,17 @@
 import SwiftUI
-import MercuryCore
+import ArielCore
 
 /// One composer-owned activity surface. Native animation/accessibility around
 /// the same priority, anti-strobe, and elapsed-format policies as Android.
 struct ComposerActivityLine: View {
-    let candidate: MercuryCore.ActivityLineState
+    let candidate: ArielCore.ActivityLineState
     let startedAtMillis: Int64?
     let onOpenDetails: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    @State private var held = MercuryCore.ActivityLineHoldState(shown: nil, candidate: nil, candidateSinceMillis: 0)
+    @State private var held = ArielCore.ActivityLineHoldState(shown: nil, candidate: nil, candidateSinceMillis: 0)
 
-    private var shown: MercuryCore.ActivityLineState {
+    private var shown: ArielCore.ActivityLineState {
         // Priority changes are immediate, not delayed by a task's scheduling.
         if candidate.kind != held.shown?.kind || candidate.kind != .working { return candidate }
         return held.shown ?? candidate
@@ -77,11 +77,11 @@ struct ComposerActivityLine: View {
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: candidate.kind)
         .task(id: candidate) {
-            held = MercuryCore.ActivityLineHold.shared.step(previous: held, candidate: candidate, nowMillis: nowMillis)
+            held = ArielCore.ActivityLineHold.shared.step(previous: held, candidate: candidate, nowMillis: nowMillis)
             guard held.candidate != nil else { return }
-            do { try await Task.sleep(for: .milliseconds(MercuryCore.ActivityLineHold.shared.QUIET_MILLIS)) }
+            do { try await Task.sleep(for: .milliseconds(ArielCore.ActivityLineHold.shared.QUIET_MILLIS)) }
             catch { return }
-            held = MercuryCore.ActivityLineHold.shared.step(previous: held, candidate: candidate, nowMillis: nowMillis)
+            held = ArielCore.ActivityLineHold.shared.step(previous: held, candidate: candidate, nowMillis: nowMillis)
         }
     }
 
@@ -93,6 +93,6 @@ struct ComposerActivityLine: View {
     private func elapsedLabel(at date: Date) -> String? {
         let now = Int64(date.timeIntervalSince1970 * 1000)
         guard shown.showTimer, let startedAtMillis, startedAtMillis >= 0, startedAtMillis <= now else { return nil }
-        return MercuryCore.ActivityLinePolicy.shared.formatElapsed(seconds: (now - startedAtMillis) / 1000)
+        return ArielCore.ActivityLinePolicy.shared.formatElapsed(seconds: (now - startedAtMillis) / 1000)
     }
 }

@@ -6,9 +6,9 @@ Thanks for helping improve Mercury — a Hermes companion.
 
 Mercury is a native Android and iOS client for the official interfaces of an unchanged shared `hermes serve` process. Direct mode must never add, require, or assume custom server routes, forks, dashboard extensions, or gateway workers, and must keep working with no Mercury plugin installed.
 
-One scoped exception exists: **Mercury Relay** is an optional, separately paired transport (iOS first) that carries the same official Hermes JSON-RPC session contract end-to-end encrypted through the Mercury Relay host plugin and an opaque hosted router. Relay code must stay isolated from direct-mode connection, credential, and catalog state; it never changes Hermes itself, tunnels no private Hermes route, and is never a requirement for any direct-mode feature.
+One scoped exception exists: **Relay** is an optional, separately paired transport (iOS first) that carries the same official Hermes JSON-RPC session contract end-to-end encrypted through the Relay host plugin and an opaque hosted router. Relay code must stay isolated from direct-mode connection, credential, and catalog state; it never changes Hermes itself, tunnels no private Hermes route, and is never a requirement for any direct-mode feature.
 
-Both apps sit on one shared Kotlin Multiplatform core (`shared/mercury-core`). Deterministic client decisions (protocol decoding, transcript reduction, attachment and origin policy, Relay framing) belong there, once; UI, navigation, credential storage, notifications, and process lifecycle stay native in Compose and SwiftUI. A behavior change in one app's native layer lands in the other app in the same PR, or the PR says which platform is deferred and why. See [AGENTS.md](AGENTS.md) for the full rule.
+Both apps sit on one shared Kotlin Multiplatform core (`shared/ariel-core`). Deterministic client decisions (protocol decoding, transcript reduction, attachment and origin policy, Relay framing) belong there, once; UI, navigation, credential storage, notifications, and process lifecycle stay native in Compose and SwiftUI. A behavior change in one app's native layer lands in the other app in the same PR, or the PR says which platform is deferred and why. See [AGENTS.md](AGENTS.md) for the full rule.
 
 The app must remain an observer by default: it may not resume, take control of, or close another remote client’s runtime without explicit user action.
 
@@ -31,15 +31,15 @@ See [docs/setup.md](docs/setup.md) for host setup on Linux (Android) and macOS (
 
 Add `validateDebugScreenshotTest` when UI or screenshot references change.
 
-**Shared core.** For changes touching `shared/mercury-core` (the Kotlin Multiplatform contract core), also run:
+**Shared core.** For changes touching `shared/ariel-core` (the Kotlin Multiplatform contract core), also run:
 
 ```bash
-./gradlew :shared:mercury-core:check
+./gradlew :shared:ariel-core:check
 ```
 
 Its common tests run on Linux via the Android host-test target; the Apple framework builds only on macOS, so a green Linux build does not prove the generated framework is usable from Swift.
 
-**iOS.** On a Mac with Xcode, XcodeGen (`brew install xcodegen`), and a JDK on `PATH` (`brew install openjdk@17` — Xcode's pre-build phase invokes Gradle to produce the `MercuryCore` framework), run:
+**iOS.** On a Mac with Xcode, XcodeGen (`brew install xcodegen`), and a JDK on `PATH` (`brew install openjdk@17` — Xcode's pre-build phase invokes Gradle to produce the `ArielCore` framework), run:
 
 ```bash
 cd ios && xcodegen generate && xcodebuild -project Mercury.xcodeproj -scheme Mercury \

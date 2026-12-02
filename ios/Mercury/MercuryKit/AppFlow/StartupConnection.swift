@@ -1,5 +1,5 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 /// Typed namespace for a last-successful startup identity. The persisted form
 /// contains only this kind plus a local UUID; catalogs and credential stores are
@@ -44,19 +44,19 @@ enum StartupConnectionDecisionPolicy {
         lastSuccessful: StartupConnectionIdentity?
     ) -> StartupConnectionDecision {
         let coreTargets = candidates.map {
-            MercuryCore.StartupConnectionTarget(
+            ArielCore.StartupConnectionTarget(
                 kind: $0.identity.kind.coreValue,
                 id: $0.identity.id.uuidString,
                 usable: $0.isUsable
             )
         }
         let coreChoice = lastSuccessful.map {
-            MercuryCore.StartupConnectionChoice(
+            ArielCore.StartupConnectionChoice(
                 kind: $0.kind.coreValue,
                 id: $0.id.uuidString
             )
         }
-        let result = MercuryCore.StartupConnectionPolicy.shared.decide(
+        let result = ArielCore.StartupConnectionPolicy.shared.decide(
             targets: coreTargets,
             lastSuccessful: coreChoice
         )
@@ -93,7 +93,7 @@ enum StartupConnectionDecisionPolicy {
 }
 
 private extension StartupConnectionKind {
-    var coreValue: MercuryCore.StartupConnectionKind {
+    var coreValue: ArielCore.StartupConnectionKind {
         switch self {
         case .direct: return .direct
         case .relay: return .relay
@@ -102,7 +102,7 @@ private extension StartupConnectionKind {
 }
 
 private extension StartupConnectionIdentity {
-    init?(core choice: MercuryCore.StartupConnectionChoice) {
+    init?(core choice: ArielCore.StartupConnectionChoice) {
         guard let id = UUID(uuidString: choice.id) else { return nil }
         switch choice.kind {
         case .direct: self.init(kind: .direct, id: id)

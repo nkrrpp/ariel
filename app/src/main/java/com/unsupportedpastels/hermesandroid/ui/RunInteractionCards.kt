@@ -52,9 +52,9 @@ import com.unsupportedpastels.hermesandroid.app.RunInteractionLifecycle
 import com.unsupportedpastels.hermesandroid.app.UnsupportedBlockingInteraction
 import com.unsupportedpastels.hermesandroid.app.DurableSessionId
 import com.unsupportedpastels.hermesandroid.gateway.UnsupportedBlockingKind
-import com.unsupportedpastels.mercury.core.interaction.ClarifyAnswerPolicy
-import com.unsupportedpastels.mercury.core.interaction.ClarifyAnswerState
-import com.unsupportedpastels.mercury.core.transcript.TranscriptPresentationPolicy
+import com.unsupportedpastels.ariel.core.interaction.ClarifyAnswerPolicy
+import com.unsupportedpastels.ariel.core.interaction.ClarifyAnswerState
+import com.unsupportedpastels.ariel.core.transcript.TranscriptPresentationPolicy
 
 /**
  * Collapsed thinking row in the style of Hermex's reasoning block: label plus a

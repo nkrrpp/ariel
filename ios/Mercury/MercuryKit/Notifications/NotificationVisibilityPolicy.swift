@@ -1,5 +1,5 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 /// Facade over the shared KMP core's visibility policy. iOS has no separate
 /// window-focus state, so windowFocused stays pinned to the shared default
@@ -9,9 +9,9 @@ enum NotificationVisibilityPolicy {
         sessionID: String,
         visibility: SessionNotificationVisibility
     ) -> Bool {
-        MercuryCore.NotificationVisibilityPolicy.shared.shouldPost(
+        ArielCore.NotificationVisibilityPolicy.shared.shouldPost(
             sessionId: sessionID,
-            visibility: MercuryCore.SessionNotificationVisibility(
+            visibility: ArielCore.SessionNotificationVisibility(
                 appForeground: visibility.appForeground,
                 windowFocused: true,
                 visibleSessionId: visibility.visibleSessionID

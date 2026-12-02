@@ -1,15 +1,15 @@
 import XCTest
-import MercuryCore
+import ArielCore
 @testable import Mercury
 
 /// A pooled relay reader keeps applying child evidence after the chat screen
 /// closes. The owner must publish every rewrite so Home never shows a row the
 /// host already finished.
 final class RelayTaskOwnerSinkTests: XCTestCase {
-    private func snapshot(live: Bool = true) -> MercuryCore.RelayLeaseSnapshot {
-        MercuryCore.RelayLeaseSnapshot(
+    private func snapshot(live: Bool = true) -> ArielCore.RelayLeaseSnapshot {
+        ArielCore.RelayLeaseSnapshot(
             leaseId: "lease", lastSeq: 0, gap: false, reset: false,
-            bindings: [MercuryCore.RelayLeaseBinding(runtimeId: "runtime", durableId: "durable",
+            bindings: [ArielCore.RelayLeaseBinding(runtimeId: "runtime", durableId: "durable",
                                                      profile: "default", live: live)],
             tasks: [], truncated: false, routingToken: nil
         )

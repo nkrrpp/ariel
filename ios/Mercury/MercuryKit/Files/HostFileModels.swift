@@ -1,5 +1,5 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 let maxHostFileEntries = 500
 let maxHostFilePathLength = 1_024

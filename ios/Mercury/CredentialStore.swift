@@ -64,12 +64,12 @@ protocol CredentialStoring {
 /// Keychain-backed implementation using `kSecClassGenericPassword`.
 ///
 /// Storage layout:
-/// - service: "com.unsupportedpastels.mercury.tokens" (constant)
+/// - service: "com.unsupportedpastels.ariel.tokens" (constant)
 /// - account: normalized server origin (one item per backend)
 /// - payload: JSON-encoded `TokenPair`
 struct KeychainCredentialStore: CredentialStoring {
 
-    private static let defaultService = "com.unsupportedpastels.mercury.tokens"
+    private static let defaultService = "com.unsupportedpastels.ariel.tokens"
 
     private let normalize: (String) -> String?
     private let service: String

@@ -1,5 +1,5 @@
 import SwiftUI
-import MercuryCore
+import ArielCore
 
 extension ChatView {
     /// Observer-only refresh. Never sends a prompt, resumes/activates a runtime,
@@ -25,7 +25,7 @@ extension ChatView {
             if state.progressRefreshID == request { state.progressRefreshing = false }
         }
         do {
-            let recovered: MercuryCore.DurableProgress
+            let recovered: ArielCore.DurableProgress
             if target != nil {
                 // Reuse only this session's connection. Do not acquire another
                 // controller behind an innocent read-only refresh affordance.

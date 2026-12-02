@@ -5,7 +5,7 @@
 
 🌐 **Website:** [hermes-agent-mobile.com](https://hermes-agent-mobile.com/) · 📥 [Download the latest Android APK](https://github.com/unsupportedpastels/mercury/releases/latest) · 🍎 [Build for iOS from source](#ios) · 🔒 [Privacy](https://hermes-agent-mobile.com/privacy.html)
 
-Mercury ships the same product on **Android** and **iOS** over one shared Kotlin Multiplatform core. Both apps use native UI (Jetpack Compose / SwiftUI) and native secure storage; protocol decoding, transcript reduction, attachment policy, and Relay framing live in `shared/mercury-core` and are tested once.
+Mercury ships the same product on **Android** and **iOS** over one shared Kotlin Multiplatform core. Both apps use native UI (Jetpack Compose / SwiftUI) and native secure storage; protocol decoding, transcript reduction, attachment policy, and Relay framing live in `shared/ariel-core` and are tested once.
 
 > **Unofficial client.** Mercury is not affiliated with or endorsed by Nous Research. It is built entirely on the official Hermes interfaces — no server changes, forks, or plugins required. Free and open source under the MIT license.
 
@@ -19,7 +19,7 @@ Mercury ships the same product on **Android** and **iOS** over one shared Kotlin
 - Opens artifacts and browses host files the agent produced, with images and documents rendered natively.
 - Shares images, PDFs, and text from any other app straight into a session — the Android share target or the iOS **Add to Mercury** share extension — staged in the composer for review, never auto-sent.
 - Supports native Nous OAuth with system-browser PKCE and cookie-backed username/password basic auth, with origin-scoped encrypted credentials, refresh, and reconnect/reconciliation.
-- Pairs Android or iOS to an approved Mercury Relay host by QR code for end-to-end encrypted Noise XK chat when a direct server origin is not reachable.
+- Pairs Android or iOS to an approved Relay host by QR code for end-to-end encrypted Noise XK chat when a direct server origin is not reachable.
 - Adapts cleanly across compact phones, Fold cover screens, unfolded layouts, split screen, freeform windows, and DeX on Android.
 - Follows the system light or dark appearance on both platforms, from one shared palette: Material 3 color roles on Android and the matching adaptive tokens in SwiftUI, with a pure-black dark canvas for OLED screens.
 - Preserves a Mercury-started live turn when you navigate away; it does not take over or close another client's runtime.
@@ -45,7 +45,7 @@ advertised image-read capability and are bounded to 2 MiB. PNG, JPEG, GIF, WebP,
 and BMP are portable choices; iOS direct mode also retains HEIC and TIFF support.
 The file must exist on the connected host and be readable under its file policy.
 
-The optional [Mercury Relay host plugin](https://github.com/unsupportedpastels/mercury-relay-plugin)
+The optional [Relay host plugin](https://github.com/unsupportedpastels/mercury-relay-plugin)
 can supply media-delivery guidance to new sessions on compatible Hermes hosts.
 This is profile-wide guidance, not a guarantee of model compliance, and it does
 not retrofit existing frozen session prompts. Direct mode and native rendering
@@ -82,7 +82,7 @@ Mercury uses the available window and posture — not a device name or orientati
 
 Mercury is a client, not an agent host. Install and configure Hermes Agent on a machine you control (or deploy an always-on **Hermes Cloud** instance from the [Nous Portal](https://portal.nousresearch.com/cloud)), then keep a compatible Hermes backend running before connecting from your phone. The host remains authoritative for your agent, tools, files, sessions, and data.
 
-The optional **Relay** tab can instead scan the one-time QR code produced by a Mercury Relay-enabled host. Compare and approve the short fingerprint on the host before connecting. The router receives opaque routing metadata and encrypted records only; QR capabilities and device keys never enter logs or the direct-server credential store.
+The optional **Relay** tab can instead scan the one-time QR code produced by a Relay-enabled host. Compare and approve the short fingerprint on the host before connecting. The router receives opaque routing metadata and encrypted records only; QR capabilities and device keys never enter logs or the direct-server credential store.
 
 **New Project** on Android and iOS lets you browse the connected host's existing folders, create a new folder inside the selected directory, and register that folder as a project. Direct mode uses the official Hermes files API. Relay requires the host plugin's versioned folder capability; older hosts show upgrade guidance and allow an existing absolute folder path to be entered manually. Host permissions and managed-root restrictions still apply, and folder paths remain encrypted across Relay.
 
@@ -213,7 +213,7 @@ Mercury is pre-release software. Android ships as a signed APK on GitHub Release
 
 ## Build from source
 
-The repo is one Gradle build: `app/` (Android), `shared/mercury-core` (the Kotlin Multiplatform core, compiled into the Android app and linked into the iOS app as the static `MercuryCore` framework), and `ios/` (the Xcode project, generated with XcodeGen). The Android `applicationId` stays `com.unsupportedpastels.hermesandroid` for Play continuity with the original listing, while the iOS bundle identifier is `com.unsupportedpastels.mercury`.
+The repo is one Gradle build: `app/` (Android), `shared/ariel-core` (the Kotlin Multiplatform core, compiled into the Android app and linked into the iOS app as the static `ArielCore` framework), and `ios/` (the Xcode project, generated with XcodeGen). The Android `applicationId` stays `com.unsupportedpastels.hermesandroid` for Play continuity with the original listing, while the iOS bundle identifier is `com.unsupportedpastels.ariel`.
 
 ### Android
 
@@ -225,7 +225,7 @@ Create an untracked `local.properties` with your SDK path, then run:
 
 ```bash
 ./gradlew testDebugUnitTest lintDebug assembleDebug validateDebugScreenshotTest
-./gradlew :shared:mercury-core:check
+./gradlew :shared:ariel-core:check
 ```
 
 The debug APK is written to `app/build/outputs/apk/debug/`.
@@ -234,7 +234,7 @@ The debug APK is written to `app/build/outputs/apk/debug/`.
 
 - A Mac with Xcode (iOS 17 SDK or newer)
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen) — `brew install xcodegen`
-- JDK 17 on `PATH` (or `JAVA_HOME` set) — `brew install openjdk@17`; the Xcode pre-build phase runs `./gradlew` to link the `MercuryCore` framework
+- JDK 17 on `PATH` (or `JAVA_HOME` set) — `brew install openjdk@17`; the Xcode pre-build phase runs `./gradlew` to link the `ArielCore` framework
 
 ```bash
 cd ios
@@ -249,7 +249,7 @@ For local setup and runtime checks, see [docs/setup.md](docs/setup.md) and [docs
 
 ## Contributing
 
-Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) before opening an issue or pull request. Mercury must stay a client of released, official Hermes interfaces — no private backend route, plugin, dashboard extension, gateway worker, or server fork is a requirement for the app; Mercury Relay is the one scoped, optional exception described in AGENTS.md. Stack: Kotlin Multiplatform core with `kotlinx.serialization` and `cryptography-kotlin`; Kotlin, Jetpack Compose, Material 3, and Navigation 3 on Android; Swift and SwiftUI on iOS — all built against the official `hermes serve` interfaces.
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) before opening an issue or pull request. Mercury must stay a client of released, official Hermes interfaces — no private backend route, plugin, dashboard extension, gateway worker, or server fork is a requirement for the app; Relay is the one scoped, optional exception described in AGENTS.md. Stack: Kotlin Multiplatform core with `kotlinx.serialization` and `cryptography-kotlin`; Kotlin, Jetpack Compose, Material 3, and Navigation 3 on Android; Swift and SwiftUI on iOS — all built against the official `hermes serve` interfaces.
 
 ## License
 

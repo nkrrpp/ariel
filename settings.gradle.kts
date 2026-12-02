@@ -31,4 +31,4 @@ plugins {
 
 rootProject.name = "mercury"
 include(":app")
-include(":shared:mercury-core")
+include(":shared:ariel-core")

@@ -1,5 +1,5 @@
 import XCTest
-import MercuryCore
+import ArielCore
 @testable import Mercury
 
 final class BackgroundTasksTests: XCTestCase {
@@ -47,9 +47,9 @@ final class BackgroundTasksTests: XCTestCase {
     func testRecoveredSnapshotCountsActiveOnlyWhileHostRegistryConfirmsRunning() throws {
         // Cold reopen mid-delegation: the relay snapshot proves the child existed; the
         // gateway registry answering "running" is the only fresh liveness evidence.
-        let snapshot = MercuryCore.RelayLeaseSnapshot(
+        let snapshot = ArielCore.RelayLeaseSnapshot(
             leaseId: "lease", lastSeq: 8, gap: false, reset: false,
-            bindings: [MercuryCore.RelayLeaseBinding(runtimeId: "runtime", durableId: "durable", profile: "default", live: true)],
+            bindings: [ArielCore.RelayLeaseBinding(runtimeId: "runtime", durableId: "durable", profile: "default", live: true)],
             tasks: ["""
                 {"jsonrpc":"2.0","method":"event","params":{"session_id":"runtime","type":"subagent.start",
                 "payload":{"subagent_id":"child","goal":"Write a poem","status":"running"},"recovery_revision":1,

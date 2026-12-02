@@ -1,6 +1,6 @@
 package com.unsupportedpastels.hermesandroid.connection
 
-import com.unsupportedpastels.mercury.core.origin.ServerCatalogPolicy
+import com.unsupportedpastels.ariel.core.origin.ServerCatalogPolicy
 
 /** Maximum number of server origins retained in the local catalog (shared decision). */
 const val MAX_SERVER_CATALOG_ENTRIES = ServerCatalogPolicy.MAX_ENTRIES
@@ -30,7 +30,7 @@ data class ServerCatalogEntry(
     /** A user label wins; otherwise the hostname alone (shared display decision). */
     val displayLabel: String
         get() = label.ifBlank {
-            com.unsupportedpastels.mercury.core.origin.ServerOriginPolicy.displayHost(origin.value) ?: origin.value
+            com.unsupportedpastels.ariel.core.origin.ServerOriginPolicy.displayHost(origin.value) ?: origin.value
         }
 
     fun normalized(): ServerCatalogEntry = copy(label = label.trim())

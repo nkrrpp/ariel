@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-import MercuryCore
+import ArielCore
 @testable import Mercury
 
 final class SessionProgressWireTests: XCTestCase {
@@ -31,7 +31,7 @@ final class SessionProgressWireTests: XCTestCase {
         let socket = ConnectionTestSocket(frames: [.frame(frame)])
         let connection = try ChatConnection(socket: socket)
         let event = try await firstEvent(connection.start())
-        let progress = MercuryCore.DurableProgressBridge.shared.initial().observe(
+        let progress = ArielCore.DurableProgressBridge.shared.initial().observe(
             observation: SessionProgressBridge.observation(event), atEpochMillis: 100)
         XCTAssertFalse(progress.hasMilestoneSnapshot)
         XCTAssertTrue(progress.milestones.isEmpty)

@@ -1,5 +1,5 @@
 import SwiftUI
-import MercuryCore
+import ArielCore
 
 extension ChatView {
     // MARK: Sending
@@ -75,7 +75,7 @@ extension ChatView {
                     text: text,
                     queued: true
                 )
-                let outcome = MercuryCore.QueueAcknowledgementPolicy.shared.classify(status: submission.status)
+                let outcome = ArielCore.QueueAcknowledgementPolicy.shared.classify(status: submission.status)
                 await MainActor.run {
                     guard outcome.accepted else {
                         queued.uncertain = true

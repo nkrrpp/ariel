@@ -8,10 +8,10 @@ import com.unsupportedpastels.hermesandroid.app.ProjectTreeResult
 import com.unsupportedpastels.hermesandroid.app.RunTodoItem
 import com.unsupportedpastels.hermesandroid.app.RunTodoStatus
 import com.unsupportedpastels.hermesandroid.app.SessionSummary
-import com.unsupportedpastels.mercury.core.rpc.InteractionStatus
-import com.unsupportedpastels.mercury.core.rpc.RpcResultDecoder
-import com.unsupportedpastels.mercury.core.transcript.TranscriptRowDedupe
-import com.unsupportedpastels.mercury.core.rpc.RpcResultException
+import com.unsupportedpastels.ariel.core.rpc.InteractionStatus
+import com.unsupportedpastels.ariel.core.rpc.RpcResultDecoder
+import com.unsupportedpastels.ariel.core.transcript.TranscriptRowDedupe
+import com.unsupportedpastels.ariel.core.rpc.RpcResultException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject

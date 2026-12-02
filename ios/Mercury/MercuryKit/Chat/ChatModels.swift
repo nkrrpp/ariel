@@ -1,5 +1,5 @@
 import Foundation
-import MercuryCore
+import ArielCore
 
 // MARK: - Defensive protocol limits
 
@@ -15,13 +15,13 @@ let wsTicketMaxResponseBytes = 16 * 1024
 /// Maximum number of buffered events retained by the later connection layer.
 let maxEventBuffer = 128
 
-let maxEventIDChars = Int(MercuryCore.ChatEventDecoder.shared.MAX_EVENT_ID_CHARS)
-let maxEventNameChars = Int(MercuryCore.ChatEventDecoder.shared.MAX_EVENT_NAME_CHARS)
-let maxEventTextChars = Int(MercuryCore.ChatEventDecoder.shared.MAX_EVENT_TEXT_CHARS)
-let maxMessageTextChars = Int(MercuryCore.ChatEventDecoder.shared.MAX_MESSAGE_TEXT_CHARS)
-let maxEventContextChars = Int(MercuryCore.ChatEventDecoder.shared.MAX_EVENT_CONTEXT_CHARS)
-let maxEventChoiceChars = Int(MercuryCore.ChatEventDecoder.shared.MAX_EVENT_CHOICE_CHARS)
-let maxEventChoiceCount = Int(MercuryCore.ChatEventDecoder.shared.MAX_EVENT_CHOICES)
+let maxEventIDChars = Int(ArielCore.ChatEventDecoder.shared.MAX_EVENT_ID_CHARS)
+let maxEventNameChars = Int(ArielCore.ChatEventDecoder.shared.MAX_EVENT_NAME_CHARS)
+let maxEventTextChars = Int(ArielCore.ChatEventDecoder.shared.MAX_EVENT_TEXT_CHARS)
+let maxMessageTextChars = Int(ArielCore.ChatEventDecoder.shared.MAX_MESSAGE_TEXT_CHARS)
+let maxEventContextChars = Int(ArielCore.ChatEventDecoder.shared.MAX_EVENT_CONTEXT_CHARS)
+let maxEventChoiceChars = Int(ArielCore.ChatEventDecoder.shared.MAX_EVENT_CHOICE_CHARS)
+let maxEventChoiceCount = Int(ArielCore.ChatEventDecoder.shared.MAX_EVENT_CHOICES)
 
 /// Validates a caller-supplied frame limit without allowing it to exceed the
 /// protocol's hard ceiling. This is kept separate from the later connection
