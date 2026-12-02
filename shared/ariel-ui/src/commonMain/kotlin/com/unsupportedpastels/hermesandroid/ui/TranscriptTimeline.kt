@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -46,6 +47,12 @@ public fun TranscriptTimeline(
     onLoadManagedImage: suspend (String) -> ByteArray,
     loadManagedVideo: (suspend (String) -> Result<ManagedVideoMedia>)? = null,
     peekManagedVideo: (suspend (String) -> ManagedVideoMedia?)? = null,
+    /** 그 메시지에서 이미 주석이 달린 블록 인덱스 — 폰은 주석을, 데스크톱은 비워 둔다. */
+    annotatedBlockIndices: (messageKey: String) -> Set<Int> = { emptySet() },
+    onBlockTap: ((messageKey: String, blockIndex: Int, quote: String) -> Unit)? = null,
+    onBlockQuote: ((messageKey: String, blockIndex: Int, quote: String) -> Unit)? = null,
+    /** 목록 끝에 덧붙이는 항목(폰의 실행 상태 카드 등). */
+    footer: (LazyListScope.() -> Unit)? = null,
 ) {
     val entries = remember(chat.messages, turnActive) {
         foldTranscriptTurns(chat.messages.collapseRepeatedReplies(), turnActive)
@@ -147,15 +154,24 @@ public fun TranscriptTimeline(
                         }
                     }
                     else -> {
+                        val messageKey = foldedEntryKey(entry, chat)
                         MarkdownMessage(
                             renderedText,
                             loadManagedImage = onLoadManagedImage,
                             loadManagedVideo = loadManagedVideo,
                             peekManagedVideo = peekManagedVideo,
+                            annotatedBlocks = annotatedBlockIndices(messageKey),
+                            onBlockTap = onBlockTap?.let { tap ->
+                                { blockIndex, quote -> tap(messageKey, blockIndex, quote) }
+                            },
+                            onBlockQuote = onBlockQuote?.let { quoteHandler ->
+                                { blockIndex, quote -> quoteHandler(messageKey, blockIndex, quote) }
+                            },
                         )
                     }
                 }
             }
         }
+        footer?.invoke(this)
     }
 }

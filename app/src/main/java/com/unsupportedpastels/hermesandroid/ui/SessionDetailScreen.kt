@@ -537,173 +537,49 @@ internal fun SessionDetailScreen(
                 }
                 else -> {
                     Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                    LazyColumn(
-                        state = transcriptListState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .testTag("Session timeline"),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        items(
-                            items = transcriptEntries,
-                            key = { entry ->
-                                foldedEntryKey(entry, chat)
-                            },
-                        ) { entry ->
-                            if (entry is FoldedEntry.TurnActivity) {
-                                // Talking is just talking: no "Activity · N steps" row between
-                                // messages. The tool rows stay in the transcript as plain
-                                // content; reasoning stays in the run state.
-                                TurnActivityGroup(
-                                    entry = entry,
-                                    expanded = true,
-                                    onToggle = {},
-                                    sessionKey = session.id.value,
-                                    loadManagedImage = { path -> onLoadManagedImage(path).getOrThrow() },
-                                    loadManagedVideo = onLoadManagedVideo,
-                                    peekManagedVideo = onPeekManagedVideo,
-                                    showHeader = false,
-                                    showReasoning = false,
+                    TranscriptTimeline(
+                        chat = chat,
+                        sessionKey = session.id.value,
+                        turnActive = turnActive,
+                        listState = transcriptListState,
+                        modifier = Modifier.fillMaxSize(),
+                        onLoadManagedImage = { path -> onLoadManagedImage(path).getOrThrow() },
+                        loadManagedVideo = onLoadManagedVideo,
+                        peekManagedVideo = onPeekManagedVideo,
+                        annotatedBlockIndices = { messageKey ->
+                            BlockAnnotationPolicy.annotatedBlockIndices(blockAnnotations, messageKey)
+                        },
+                        onBlockTap = { messageKey, blockIndex, quote ->
+                            annotationTarget = AnnotatedBlock(messageKey, blockIndex, quote)
+                        },
+                        onBlockQuote = { _, _, quote ->
+                            // A quote joins the draft as one short `> …` line, so
+                            // the sentence said about it is typed right under it.
+                            val line = quote.lines()
+                                .map(String::trim)
+                                .firstOrNull(String::isNotEmpty)
+                            if (line != null) {
+                                val quoted = "> " + line.take(QUOTED_LINE_CHARS)
+                                onDraftChanged(
+                                    if (draft.isBlank()) quoted
+                                    else draft.trimEnd() + "\n" + quoted,
                                 )
-                                return@items
                             }
-                            entry as FoldedEntry.Single
-                            val message = entry.message
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                if (message.role == ChatMessageRole.System) {
-                                    Text(
-                                        "System",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        },
+                        footer = {
+                            if (hasRunStateContent) {
+                                item(key = "run-state") {
+                                    RunStateContent(
+                                        runState = chat.runState,
+                                        durableSessionId = session.id,
+                                        onClarificationResponse = onClarificationResponse,
+                                        onApprovalResponse = onApprovalResponse,
+                                        onBlockingResponse = onBlockingResponse,
                                     )
                                 }
-                                val renderedText = message.text.ifEmpty {
-                                    if (message.isStreaming) "…" else ""
-                                }
-                                when {
-                                    message.role == ChatMessageRole.Tool -> {
-                                        var showToolMessage by rememberSaveable(session.id.value, foldedEntryKey(entry, chat)) {
-                                            mutableStateOf(false)
-                                        }
-                                        ToolMessageBlock(
-                                            text = renderedText,
-                                            expanded = showToolMessage,
-                                            onToggle = { showToolMessage = !showToolMessage },
-                                            loadManagedImage = { path ->
-                                                onLoadManagedImage(path).getOrThrow()
-                                            },
-                                            loadManagedVideo = onLoadManagedVideo,
-                                            peekManagedVideo = onPeekManagedVideo,
-                                        )
-                                    }
-                                    message.role == ChatMessageRole.User -> {
-                                        Box(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            contentAlignment = Alignment.TopEnd,
-                                        ) {
-                                            Surface(
-                                                shape = RoundedCornerShape(
-                                                    topStart = 18.dp,
-                                                    topEnd = 18.dp,
-                                                    bottomEnd = 4.dp,
-                                                    bottomStart = 18.dp,
-                                                ),
-                                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                modifier = Modifier
-                                                    .padding(start = 48.dp)
-                                                    .width(IntrinsicSize.Max),
-                                            ) {
-                                                MarkdownMessage(
-                                                    renderedText,
-                                                    modifier = Modifier.padding(
-                                                        horizontal = 14.dp,
-                                                        vertical = 10.dp,
-                                                    ),
-                                                    loadManagedImage = { path ->
-                                                        onLoadManagedImage(path).getOrThrow()
-                                                    },
-                                                    loadManagedVideo = onLoadManagedVideo,
-                                                    peekManagedVideo = onPeekManagedVideo,
-                                                )
-                                            }
-                                        }
-                                    }
-                                    message.role == ChatMessageRole.Assistant && message.isStreaming -> {
-                                        // Only the tail past the last finalized block renders as
-                                        // plain text: parsing partial markdown (unclosed code
-                                        // fences, stray bold markers, half-built tables) garbles
-                                        // output, but blocks terminated by a blank line are
-                                        // complete and safe to render.
-                                        val stableLength = remember(renderedText) {
-                                            stableMarkdownPrefixLength(renderedText)
-                                        }
-                                        if (stableLength > 0) {
-                                            MarkdownMessage(
-                                                renderedText.substring(0, stableLength),
-                                                loadManagedImage = { path ->
-                                                    onLoadManagedImage(path).getOrThrow()
-                                                },
-                                                loadManagedVideo = onLoadManagedVideo,
-                                                peekManagedVideo = onPeekManagedVideo,
-                                            )
-                                        }
-                                        val streamingTail = renderedText.substring(stableLength)
-                                        if (streamingTail.isNotEmpty()) {
-                                            Text(
-                                                streamingTail,
-                                                style = MaterialTheme.typography.bodyLarge,
-                                                modifier = Modifier.testTag("Streaming assistant text"),
-                                            )
-                                        }
-                                    }
-                                    else -> {
-                                        val messageKey = foldedEntryKey(entry, chat)
-                                        MarkdownMessage(
-                                            renderedText,
-                                            loadManagedImage = { path ->
-                                                onLoadManagedImage(path).getOrThrow()
-                                            },
-                                            loadManagedVideo = onLoadManagedVideo,
-                                            peekManagedVideo = onPeekManagedVideo,
-                                            annotatedBlocks = BlockAnnotationPolicy.annotatedBlockIndices(
-                                                blockAnnotations,
-                                                messageKey,
-                                            ),
-                                            onBlockTap = { blockIndex, quote ->
-                                                annotationTarget = AnnotatedBlock(messageKey, blockIndex, quote)
-                                            },
-                                            onBlockQuote = { _, quote ->
-                                                // A quote joins the draft as one short `> …` line, so
-                                                // the sentence said about it is typed right under it.
-                                                val line = quote.lines()
-                                                    .map(String::trim)
-                                                    .firstOrNull(String::isNotEmpty)
-                                                if (line != null) {
-                                                    val quoted = "> " + line.take(QUOTED_LINE_CHARS)
-                                                    onDraftChanged(
-                                                        if (draft.isBlank()) quoted
-                                                        else draft.trimEnd() + "\n" + quoted,
-                                                    )
-                                                }
-                                            },
-                                        )
-                                    }
-                                }
                             }
-                        }
-                        if (hasRunStateContent) {
-                            item(key = "run-state") {
-                                RunStateContent(
-                                    runState = chat.runState,
-                                    durableSessionId = session.id,
-                                    onClarificationResponse = onClarificationResponse,
-                                    onApprovalResponse = onApprovalResponse,
-                                    onBlockingResponse = onBlockingResponse,
-                                )
-                            }
-                        }
-                    }
+                        },
+                    )
                         // Discord-style jump-to-bottom pill: shown only when the
                         // user has scrolled up off the latest message. Hidden when
                         // a pending interactive card (clarification/approval/secure
