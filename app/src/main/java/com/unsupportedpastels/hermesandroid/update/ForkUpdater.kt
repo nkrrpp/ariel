@@ -22,7 +22,7 @@ import kotlinx.serialization.json.Json
 data class ForkUpdate(
     val versionCode: Int,
     val versionName: String,
-    val file: String = "mercury-fork.apk",
+    val file: String = "ariel.apk",
     val sha256: String? = null,
     val size: Long? = null,
     val commit: String? = null,
@@ -30,7 +30,7 @@ data class ForkUpdate(
 )
 
 object ForkUpdatePolicy {
-    private const val DIST_BASE = "https://github.com/nkrrpp/mercury-dist/releases/latest/download"
+    private const val DIST_BASE = "https://github.com/nkrrpp/ariel-dist/releases/latest/download"
 
     val manifestUrl: String = "$DIST_BASE/update.json"
 

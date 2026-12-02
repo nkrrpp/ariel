@@ -65,13 +65,13 @@ jobs:
       - name: Name the APK
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/debug/*.apk "out/mercury-fork-${GITHUB_SHA::7}.apk"
+          cp app/build/outputs/apk/debug/*.apk "out/ariel-${GITHUB_SHA::7}.apk"
           ls -lh out
 
       - name: Upload the APK
         uses: actions/upload-artifact@v4
         with:
-          name: mercury-fork-apk
+          name: ariel-apk
           path: out/*.apk
           if-no-files-found: error
           retention-days: 14
@@ -110,7 +110,7 @@ jobs:
         if: steps.guard.outputs.skip != 'true'
         uses: actions/download-artifact@v4
         with:
-          name: mercury-fork-apk
+          name: ariel-apk
           path: dist
 
       - name: Write the update manifest
@@ -118,20 +118,20 @@ jobs:
         run: |
           set -euo pipefail
           apk=$(ls dist/*.apk | head -1)
-          mv "$apk" dist/mercury-fork.apk
+          mv "$apk" dist/ariel.apk
           version_code=$(( GITHUB_RUN_NUMBER + 1000 ))
           version_name="0.2.${GITHUB_RUN_NUMBER}"
-          sha=$(sha256sum dist/mercury-fork.apk | cut -d' ' -f1)
-          size=$(stat -c%s dist/mercury-fork.apk)
+          sha=$(sha256sum dist/ariel.apk | cut -d' ' -f1)
+          size=$(stat -c%s dist/ariel.apk)
           cat > dist/update.json <<EOF
           {
             "versionCode": ${version_code},
             "versionName": "${version_name}",
-            "file": "mercury-fork.apk",
+            "file": "ariel.apk",
             "sha256": "${sha}",
             "size": ${size},
             "commit": "${GITHUB_SHA::7}",
-            "notes": "Fork build — ${GITHUB_SHA::7}"
+            "notes": "Ariel build — ${GITHUB_SHA::7}"
           }
           EOF
           cat dist/update.json
@@ -140,7 +140,7 @@ jobs:
         if: steps.guard.outputs.skip != 'true'
         uses: softprops/action-gh-release@v2
         with:
-          repository: nkrrpp/mercury-dist
+          repository: nkrrpp/ariel-dist
           token: ${{ secrets.DIST_TOKEN }}
           tag_name: latest
           name: 최신 빌드
@@ -148,4 +148,4 @@ jobs:
           make_latest: true
           files: |
             dist/update.json
-            dist/mercury-fork.apk
+            dist/ariel.apk
