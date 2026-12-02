@@ -1,4 +1,4 @@
-name: Fork APK
+name: Ariel APK
 
 # Builds an installable debug APK from this fork. The debug variant carries the
 # ".fork" application-id suffix, so it installs next to the official Mercury app
@@ -6,7 +6,7 @@ name: Fork APK
 on:
   workflow_dispatch:
   push:
-    branches: [fork-*]
+    branches: [ariel, 'ariel-*']
 
 permissions:
   contents: read
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   apk:
-    name: Assemble the fork APK
+    name: Assemble the APK
     # The APK builds on either self-hosted runner; the choice lives in the repo variable
     # CI_RUNNER (default: the Windows PC, which is the one that is usually up).
     runs-on: ${{ fromJSON(vars.CI_RUNNER || '["self-hosted","windows","pc-build"]') }}
@@ -82,7 +82,7 @@ jobs:
   publish:
     name: Publish to the dist repo
     needs: apk
-    if: github.ref == 'refs/heads/fork-keep-alive'
+    if: github.ref == 'refs/heads/ariel' || github.ref == 'refs/heads/ariel-android'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
