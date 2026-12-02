@@ -22,6 +22,16 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <!-- A transcript link must open in the browser: package visibility hides every browser
+             from an implicit ACTION_VIEW unless the app declares the intent it asks for. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="http" />
+        </intent>
     </queries>
 
     <!-- HTTP is supported for explicitly entered local Hermes origins such as

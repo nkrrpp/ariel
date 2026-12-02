@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -871,6 +872,10 @@ private fun MarkdownText(block: MarkdownTextBlock) {
 private fun annotatedMarkdown(inlines: List<MarkdownInline>): AnnotatedString {
     val codeBackground = MaterialTheme.colorScheme.surfaceVariant
     val linkColor = MaterialTheme.colorScheme.primary
+    // Opens in the browser itself: a Url annotation without a listener leans on the text's own
+    // UriHandler, which throws ActivityNotFoundException on a device whose browser is invisible
+    // to us. Swallow the failure — a dead link must not take the transcript down.
+    val uriHandler = LocalUriHandler.current
     return buildAnnotatedString {
         inlines.forEach { inline ->
             val style = SpanStyle(
@@ -892,7 +897,14 @@ private fun annotatedMarkdown(inlines: List<MarkdownInline>): AnnotatedString {
                 webUrlPrefixes.any { prefix -> url.startsWith(prefix, ignoreCase = true) }
             }
             if (webUrl != null) {
-                withLink(LinkAnnotation.Url(webUrl)) {
+                withLink(
+                    LinkAnnotation.Url(
+                        webUrl,
+                        linkInteractionListener = { link ->
+                            runCatching { uriHandler.openUri((link as LinkAnnotation.Url).url) }
+                        },
+                    ),
+                ) {
                     withStyle(style) { append(inline.text) }
                 }
             } else {
