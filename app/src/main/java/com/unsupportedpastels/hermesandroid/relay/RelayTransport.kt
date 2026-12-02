@@ -38,21 +38,6 @@ fun interface RelayBinarySocketFactory {
     suspend fun connect(url: String, routingToken: String?): RelayBinarySocket
 }
 
-enum class RelayConnectionFailure {
-    Offline,
-    /** The host closed the channel: this device is pending, denied, or revoked. */
-    NotAuthorized,
-    ProtocolViolation,
-    /** The router refused the socket: the pairing's routing token is missing, expired, or invalid. */
-    RoutingRejected,
-    /** The router accepted the socket but no Hermes host is attached right now. */
-    NoHost,
-}
-
-class RelayConnectionException(
-    val failure: RelayConnectionFailure,
-) : Exception("Relay connection failed")
-
 class RelayConnectedChannel internal constructor(
     val socket: RelayBinarySocket,
     val channel: RelaySecureChannel,
