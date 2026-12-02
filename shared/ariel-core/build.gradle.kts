@@ -45,7 +45,8 @@ kotlin {
       implementation(libs.cryptography.provider.jdk)
       implementation(libs.bcprov)
     }
-    desktopMain.dependencies {
+    // 커스텀 타깃 이름("desktop")에는 타입세이프 접근자가 생성되지 않는다 — 이름으로 조회한다.
+    getByName("desktopMain").dependencies {
       implementation(libs.cryptography.provider.jdk)
       implementation(libs.bcprov)
     }
