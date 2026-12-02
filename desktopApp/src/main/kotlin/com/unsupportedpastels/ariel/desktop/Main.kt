@@ -160,8 +160,22 @@ fun main() = application {
       )
     }
 
+    val mediaHttp = remember(settings) { HttpClient(CIO) { configureHermesHttpClient() } }
+    val loadManagedImage: suspend (String) -> ByteArray = { path ->
+      val server = settings.server
+      if (server.isNullOrBlank()) {
+        throw IllegalStateException("서버 주소가 없습니다")
+      }
+      HttpHermesConnectionClient(mediaHttp).downloadManagedImage(
+        serverOrigin = ServerOrigin.parse(server),
+        accessToken = settings.token,
+        path = path,
+      )
+    }
+
     MaterialTheme {
       Surface(modifier = Modifier.fillMaxSize()) {
+        DesktopMarkdownMedia(loadManagedImage = loadManagedImage) {
         Row(modifier = Modifier.fillMaxSize()) {
           Box(modifier = Modifier.weight(1f)) {
             SessionListScreen(
@@ -267,6 +281,7 @@ fun main() = application {
               }
             }
           }
+        }
         }
       }
     }
