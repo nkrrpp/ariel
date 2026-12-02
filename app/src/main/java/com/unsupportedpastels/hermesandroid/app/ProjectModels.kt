@@ -1,18 +1,8 @@
 package com.unsupportedpastels.hermesandroid.app
 
 import com.unsupportedpastels.ariel.core.files.RelayFoldersContract
-import kotlinx.serialization.Serializable
 
-@Serializable
-@JvmInline
-value class ProjectId(val value: String) {
-    init {
-        require(value.isNotBlank()) { "Project ID must not be blank" }
-        require(value.length <= MAX_LENGTH) { "Project ID is too long" }
-    }
-
-    companion object { const val MAX_LENGTH = 256 }
-}
+typealias ProjectId = com.unsupportedpastels.ariel.ui.model.ProjectId
 
 @JvmInline
 value class LocalDraftId(val value: String) {
@@ -126,7 +116,7 @@ const val NO_PROJECT_BUCKET_ID = "__no_project__"
 fun isNoProjectBucket(projectId: ProjectId?): Boolean = projectId?.value == NO_PROJECT_BUCKET_ID
 
 fun validProjectWorkspacePath(path: String?): String? =
-    RelayFoldersContract.validPath(path)
+    com.unsupportedpastels.ariel.ui.model.validProjectWorkspacePath(path)
 
 /**
  * Reconciles metadata-only project rows with the authenticated REST session

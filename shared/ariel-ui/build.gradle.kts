@@ -5,6 +5,7 @@ plugins {
   alias(libs.plugins.android.kotlin.multiplatform.library)
   alias(libs.plugins.compose.multiplatform)
   alias(libs.plugins.compose.compiler)
+  alias(libs.plugins.kotlin.serialization)
 }
 
 // 화면 코드의 단일 사본: Android 앱과 데스크톱(Windows) 셸이 이 모듈을 그대로 쓴다.
@@ -29,6 +30,7 @@ kotlin {
   sourceSets {
     commonMain.dependencies {
       implementation(project(":shared:ariel-core"))
+      implementation(libs.kotlinx.serialization.json)
       implementation(compose.runtime)
       implementation(compose.foundation)
       implementation(compose.ui)

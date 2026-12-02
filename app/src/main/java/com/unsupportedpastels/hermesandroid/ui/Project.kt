@@ -8,7 +8,8 @@ import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 internal val SessionStatusPulseAlpha = SemanticsPropertyKey<Float>("SessionStatusPulseAlpha")
 internal var SemanticsPropertyReceiver.sessionStatusPulseAlpha by SessionStatusPulseAlpha
 
-internal const val SESSION_STATUS_PULSE_MILLIS = 900
+internal const val SESSION_STATUS_PULSE_MILLIS =
+    com.unsupportedpastels.ariel.ui.SESSION_STATUS_PULSE_MILLIS
 
 internal fun sessionStatusPulseAlphaAt(playTimeMillis: Long): Float {
     val boundedTime = playTimeMillis.coerceAtLeast(0L) % (SESSION_STATUS_PULSE_MILLIS * 2L)

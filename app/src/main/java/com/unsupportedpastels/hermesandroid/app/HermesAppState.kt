@@ -1,33 +1,9 @@
 package com.unsupportedpastels.hermesandroid.app
 
-import kotlinx.serialization.Serializable
-
-@Serializable
-@JvmInline
-value class DurableSessionId(val value: String) {
-    init {
-        require(value.isNotBlank()) { "Durable session ID must not be blank" }
-    }
-}
-
-data class SessionSummary(
-    val id: DurableSessionId,
-    val title: String,
-    val projectId: ProjectId? = null,
-    val workspacePath: String? = null,
-    val isLocalDraft: Boolean = false,
-    val preview: String? = null,
-    val lastActiveEpochSeconds: Double? = null,
-    val messageCount: Int? = null,
-    val model: String? = null,
-    val provider: String? = null,
-    val profile: String? = null,
-    val pinned: Boolean = false,
-    val archived: Boolean = false,
-    /** /api/sessions/{id} write fence: the row's revision and runtime generation. */
-    val runtimeRevision: Long? = null,
-    val runtimeGeneration: Long? = null,
-)
+// 세션 모델은 :shared:ariel-ui 로 이동했다 — 폰과 데스크톱이 같은 행을 그리려면 같은
+// 모델을 봐야 한다. 이름은 타입 별칭으로 유지해 호출부는 그대로 둔다.
+typealias DurableSessionId = com.unsupportedpastels.ariel.ui.model.DurableSessionId
+typealias SessionSummary = com.unsupportedpastels.ariel.ui.model.SessionSummary
 
 data class HermesAppState(
     val sessions: List<SessionSummary> = emptyList(),

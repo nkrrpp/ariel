@@ -1,6 +1,5 @@
 package com.unsupportedpastels.hermesandroid.ui
 
-import android.text.format.DateUtils
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -63,6 +62,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.unsupportedpastels.hermesandroid.app.DurableSessionId
 import com.unsupportedpastels.hermesandroid.app.ProjectSessionLoadState
 import com.unsupportedpastels.hermesandroid.app.ProjectSummary
+import com.unsupportedpastels.ariel.ui.SessionRow
+import com.unsupportedpastels.ariel.ui.sessionRowState
 import com.unsupportedpastels.hermesandroid.app.SessionSummary
 import com.unsupportedpastels.hermesandroid.app.validProjectWorkspacePath
 import com.unsupportedpastels.hermesandroid.theme.LocalHermesSemanticColors
@@ -372,132 +373,21 @@ internal fun SessionInboxRow(
     ownerLabel: String = session.profile ?: projectLabel,
     nowMillis: Long = rememberSessionRecencyTime(),
 ) {
-    val workspace = validProjectWorkspacePath(session.workspacePath)
-    val workspaceLabel = workspace ?: "No workspace"
-    val preview = session.preview?.trim()?.takeIf(String::isNotEmpty)
-    val recency = session.lastActiveEpochSeconds?.let { formatSessionRecency(it, nowMillis) }
-    val metadata = listOfNotNull(
-        session.model?.trim()?.takeIf(String::isNotEmpty),
-        session.messageCount?.let { count -> "$count ${if (count == 1) "message" else "messages"}" },
-    ).joinToString(" · ")
-    val rowDescription = buildString {
-        append("Session ${session.title}, $workspaceLabel")
-        if (isWorking) append(", running")
-        if (isUnreadComplete) append(", completed unread")
-    }
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClick = dropUnlessResumed { onClick() })
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .semantics {
-                contentDescription = rowDescription
-            },
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Box(
-            modifier = Modifier.padding(top = 5.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            when {
-                isWorking -> PulsingSessionStatusIndicator(
-                    color = activeColor,
-                    contentDescription = "${session.title} is running",
-                    size = 10.dp,
-                )
-                isUnreadComplete -> Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .background(completedColor, androidx.compose.foundation.shape.CircleShape)
-                        .semantics {
-                            contentDescription = "${session.title} completed; unread"
-                        },
-                )
-                else -> Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .background(
-                            MaterialTheme.colorScheme.outlineVariant,
-                            androidx.compose.foundation.shape.CircleShape,
-                        ),
-                )
-            }
-        }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    ownerLabel,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                if (recency != null) {
-                    Text(
-                        recency,
-                        maxLines = 1,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.semantics {
-                            contentDescription = "Last active time available"
-                        },
-                    )
-                }
-            }
-            Text(
-                session.title,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.titleMedium,
-            )
-            if (preview != null) {
-                Text(
-                    preview,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            if (metadata.isNotEmpty()) {
-                Text(
-                    metadata,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            } else {
-                Text(
-                    workspaceLabel,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = if (workspace == null) {
-                        MaterialTheme.colorScheme.tertiary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            if (session.isLocalDraft) {
-                Text(
-                    "Draft",
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.labelSmall,
-                )
-            }
-        }
-    }
+    // The row itself lives in :shared:ariel-ui — the desktop shell draws the same one.
+    val guardedClick = dropUnlessResumed { onClick() }
+    SessionRow(
+        state = sessionRowState(
+            session = session,
+            ownerLabel = ownerLabel,
+            isWorking = isWorking,
+            isUnreadComplete = isUnreadComplete,
+            nowMillis = nowMillis,
+        ),
+        onClick = guardedClick,
+        modifier = modifier,
+        activeColor = activeColor,
+        completedColor = completedColor,
+    )
 }
 
 // Age-only UI clock: one minute resolution, no snapshot writes or transport work.
@@ -516,44 +406,6 @@ internal fun rememberSessionRecencyTime(clock: () -> Long = System::currentTimeM
         }
     }
     return now
-}
-
-private fun formatSessionRecency(epochSeconds: Double, nowMillis: Long): String {
-    val timestampMillis = (epochSeconds * 1_000.0).toLong()
-    return DateUtils.getRelativeTimeSpanString(
-        timestampMillis,
-        nowMillis,
-        DateUtils.MINUTE_IN_MILLIS,
-        DateUtils.FORMAT_ABBREV_RELATIVE,
-    ).toString()
-}
-
-@Composable
-private fun PulsingSessionStatusIndicator(
-    color: androidx.compose.ui.graphics.Color,
-    contentDescription: String,
-    size: androidx.compose.ui.unit.Dp = 14.dp,
-) {
-    val pulse = rememberInfiniteTransition(label = "Session running pulse")
-    val alpha by pulse.animateFloat(
-        initialValue = 1f,
-        targetValue = 0.35f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = SESSION_STATUS_PULSE_MILLIS, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "Session running indicator alpha",
-    )
-    Box(
-        modifier = Modifier
-            .size(size)
-            .alpha(alpha)
-            .background(color, androidx.compose.foundation.shape.CircleShape)
-            .semantics {
-                this.contentDescription = contentDescription
-                sessionStatusPulseAlpha = alpha
-            },
-    )
 }
 
 @Composable
