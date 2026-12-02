@@ -27,13 +27,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** One row from `GET /api/audio/elevenlabs/voices`. */
-data class ElevenLabsVoice(
-    val voiceId: String,
-    val name: String,
-    val label: String,
-)
-
 /** Identity of server-owned voice settings; never displayed or logged. */
 data class VoiceSettingsIdentity(
     val origin: com.unsupportedpastels.hermesandroid.connection.ServerOrigin?,
