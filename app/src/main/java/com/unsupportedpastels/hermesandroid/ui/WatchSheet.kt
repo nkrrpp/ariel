@@ -55,10 +55,11 @@ internal fun SessionWatchesAction(sessionId: String) {
 
     if (sessionWatches.isEmpty()) return
 
+    val openLabel = stringResource(R.string.watch_list_open)
     IconButton(
         onClick = { showSheet = true },
         modifier = Modifier.semantics {
-            contentDescription = "Watches"
+            contentDescription = openLabel
         },
     ) {
         BadgedBox(
