@@ -63,7 +63,7 @@ internal fun RelayConnectPanel(
         ) {
         if (canStartPairing) {
             Text(
-                "Pair end-to-end with the Mercury Relay running beside your Hermes host.",
+                "Pair end-to-end with the Ariel Relay running beside your Hermes host.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

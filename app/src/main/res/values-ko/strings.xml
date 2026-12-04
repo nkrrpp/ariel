@@ -1,0 +1,33 @@
+<resources>
+    <string name="app_name">Ariel</string>
+
+    <!-- 알림 채널 이름 (설정에 표시) -->
+    <string name="notification_channel_active">백그라운드 연결 유지</string>
+    <string name="notification_channel_attention">승인 · 답변 요청</string>
+    <string name="notification_channel_complete">작업 완료 알림</string>
+    <string name="notification_channel_error">오류 · 연결 경고</string>
+    <string name="notification_channel_watch">예약 · 감시 알림</string>
+
+    <!-- 감시 알림 -->
+    <string name="watch_notification_title">감시 완료</string>
+    <string name="watch_notification_body">%1$s — %2$s</string>
+    <string name="watch_reminder_title">예약 감시</string>
+    <string name="watch_reminder_body">%1$s</string>
+    <string name="watch_error_title">감시 확인 실패</string>
+    <string name="watch_error_body">%1$s: %2$s</string>
+    <string name="watch_wake_completed">[자동 감시] %1$s 완료(%2$s). 후속 확인을 진행해 주세요.</string>
+    <string name="watch_wake_reminder">[자동 감시] 예약 시각(%1$s)이 되었습니다.%2$s</string>
+
+    <!-- 세션 화면의 감시 목록 -->
+    <string name="watch_list_title">감시</string>
+    <string name="watch_list_empty">진행 중인 감시가 없습니다.</string>
+    <string name="watch_list_remove">해제</string>
+    <string name="watch_list_open">감시 목록</string>
+    <string name="watch_list_waiting">대기 중</string>
+    <string name="watch_list_completed">완료</string>
+    <string name="watch_list_failed">실패</string>
+
+    <string name="notification_action_reply">답장</string>
+    <string name="notification_action_mute">8시간 알림 끄기</string>
+    <string name="notification_action_open">세션 열기</string>
+</resources>

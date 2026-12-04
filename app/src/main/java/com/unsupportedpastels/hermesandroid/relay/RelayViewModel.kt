@@ -126,8 +126,8 @@ class RelayViewModel(
     }
 
     private fun pairingMessage(error: Exception): String = when ((error as? RelayPairingException)?.failure) {
-        RelayPairingFailure.MalformedQr -> "That code isn't a Mercury Relay pairing QR."
-        RelayPairingFailure.UnsupportedVersion -> "This pairing code needs a newer version of Mercury."
+        RelayPairingFailure.MalformedQr -> "That code isn't a Ariel Relay pairing QR."
+        RelayPairingFailure.UnsupportedVersion -> "This pairing code needs a newer version of Ariel."
         RelayPairingFailure.MissingRelayOrigin -> "The host has no relay address configured. Create a new code after configuring it."
         RelayPairingFailure.ExpiredOffer -> "That pairing code has expired. Create a fresh one on the host."
         RelayPairingFailure.OfferRejected -> "The host refused this pairing code. It may already be used."

@@ -2,7 +2,7 @@ package com.unsupportedpastels.mercury.core.relay
 
 internal class RelayFramingException(
     val reason: String,
-) : Exception("Mercury Relay frame validation failed")
+) : Exception("Ariel Relay frame validation failed")
 
 class RelayFrame(
     val channelId: ByteArray,

@@ -5,7 +5,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
 
-/** Frozen Mercury Relay encrypted-notification preview v1 contract. */
+/** Frozen Ariel Relay encrypted-notification preview v1 contract. */
 object PushPreviewContract {
     const val VERSION = 1
     const val REGISTER_METHOD = "relay.push.preview.register"

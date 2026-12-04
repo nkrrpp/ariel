@@ -53,7 +53,7 @@ class RelayFoldersContractTest {
     @Test
     fun unsupportedGuidanceDoesNotAssumeWhichPeerNeedsUpdating() {
         assertTrue(RelayFoldersContract.unsupportedMessage.contains("host/client combination"))
-        assertTrue(RelayFoldersContract.unsupportedMessage.contains("Update Mercury or the Mercury Relay host plugin"))
+        assertTrue(RelayFoldersContract.unsupportedMessage.contains("Update Ariel or the Ariel Relay host plugin"))
     }
 
     @Test

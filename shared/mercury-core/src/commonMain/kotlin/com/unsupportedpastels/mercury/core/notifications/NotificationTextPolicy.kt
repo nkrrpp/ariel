@@ -1,6 +1,7 @@
 package com.unsupportedpastels.mercury.core.notifications
 
 import com.unsupportedpastels.mercury.core.transcript.InterruptSentinel
+import com.unsupportedpastels.mercury.core.watch.WatchTagParser
 
 /** Turn-completion outcome derived from the wire status. */
 enum class CompletionStatus { FINISHED, FAILED, CANCELLED }
@@ -39,7 +40,12 @@ object NotificationTextPolicy {
         text: String,
         maxLines: Int = DEFAULT_PREVIEW_LINES,
     ): String {
-        val source = if (InterruptSentinel.isInterruptSentinel(text)) "" else text
+        val source = if (InterruptSentinel.isInterruptSentinel(text)) {
+            ""
+        } else {
+            // Watch tags are machine instructions, never part of the preview.
+            WatchTagParser.strip(text)
+        }
         val cleaned = source
             .lineSequence()
             .mapNotNull { line ->
@@ -70,9 +76,9 @@ object NotificationTextPolicy {
         }
 
     fun completionHeading(status: CompletionStatus): String = when (status) {
-        CompletionStatus.FINISHED -> "Mercury finished"
-        CompletionStatus.FAILED -> "Mercury task failed"
-        CompletionStatus.CANCELLED -> "Mercury task was cancelled"
+        CompletionStatus.FINISHED -> "Ariel finished"
+        CompletionStatus.FAILED -> "Ariel task failed"
+        CompletionStatus.CANCELLED -> "Ariel task was cancelled"
     }
 
     fun inputHeading(kind: NotificationInputKind): String = when (kind) {

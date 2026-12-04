@@ -35,7 +35,7 @@ enum class RelayPairingFailure {
 
 class RelayPairingException(
     val failure: RelayPairingFailure,
-) : Exception("Mercury Relay pairing failed")
+) : Exception("Ariel Relay pairing failed")
 
 class RelayPairingCoordinator(
     private val socketFactory: RelayBinarySocketFactory,

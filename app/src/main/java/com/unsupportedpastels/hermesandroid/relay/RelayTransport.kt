@@ -51,7 +51,7 @@ enum class RelayConnectionFailure {
 
 class RelayConnectionException(
     val failure: RelayConnectionFailure,
-) : Exception("Mercury Relay connection failed")
+) : Exception("Ariel Relay connection failed")
 
 class RelayConnectedChannel internal constructor(
     internal val socket: RelayBinarySocket,
@@ -177,7 +177,7 @@ class RelayHermesChatSocket(
     private val closed = AtomicBoolean(false)
 
     override suspend fun sendText(text: String) {
-        if (closed.get()) throw HermesChatTransportException("Mercury Relay channel is closed")
+        if (closed.get()) throw HermesChatTransportException("Ariel Relay channel is closed")
         sendMutex.withLock {
             try {
                 val messageId = randomMessageId()
@@ -194,7 +194,7 @@ class RelayHermesChatSocket(
                     reason = RelayDiagnosticCloseReason.LocalFailure,
                     failureReason = RelayDiagnosticReason.TransportFailure,
                 )
-                throw HermesChatTransportException("Could not send a Mercury Relay chat frame")
+                throw HermesChatTransportException("Could not send a Ariel Relay chat frame")
             }
         }
     }
@@ -211,7 +211,7 @@ class RelayHermesChatSocket(
                     reason = RelayDiagnosticCloseReason.LocalFailure,
                     failureReason = RelayDiagnosticReason.TransportFailure,
                 )
-                throw HermesChatTransportException("Mercury Relay connection failed")
+                throw HermesChatTransportException("Ariel Relay connection failed")
             } ?: run {
                 closeWithReason(RelayDiagnosticCloseReason.RemoteEndOfStream)
                 return@withLock null
@@ -228,7 +228,7 @@ class RelayHermesChatSocket(
                     reason = RelayDiagnosticCloseReason.ProtocolViolation,
                     failureReason = RelayDiagnosticReason.ProtocolViolation,
                 )
-                throw HermesChatProtocolException("Mercury Relay channel failed")
+                throw HermesChatProtocolException("Ariel Relay channel failed")
             }
         }
         null

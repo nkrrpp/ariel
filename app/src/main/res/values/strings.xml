@@ -1,3 +1,34 @@
 <resources>
-    <string name="app_name">Mercury</string>
+    <string name="app_name">Ariel</string>
+
+    <!-- Notification channels: names only, shown in Android settings. -->
+    <string name="notification_channel_active">Background connection</string>
+    <string name="notification_channel_attention">Approval &amp; input requests</string>
+    <string name="notification_channel_complete">Task completed</string>
+    <string name="notification_channel_error">Errors &amp; connection alerts</string>
+    <string name="notification_channel_watch">Scheduled checks &amp; watches</string>
+
+    <!-- Watch notifications -->
+    <string name="watch_notification_title">Watch complete</string>
+    <string name="watch_notification_body">%1$s — %2$s</string>
+    <string name="watch_reminder_title">Scheduled watch</string>
+    <string name="watch_reminder_body">%1$s</string>
+    <string name="watch_error_title">Watch check failed</string>
+    <string name="watch_error_body">%1$s: %2$s</string>
+    <string name="watch_wake_completed">[Automatic watch] %1$s completed (%2$s). Please follow up.</string>
+    <string name="watch_wake_reminder">[Automatic watch] The scheduled time (%1$s) has arrived.%2$s</string>
+
+    <!-- Watch list in the session screen -->
+    <string name="watch_list_title">Watches</string>
+    <string name="watch_list_empty">No active watches.</string>
+    <string name="watch_list_remove">Remove</string>
+    <string name="watch_list_open">Show watches</string>
+    <string name="watch_list_waiting">Waiting</string>
+    <string name="watch_list_completed">Completed</string>
+    <string name="watch_list_failed">Failed</string>
+
+    <!-- Notification actions -->
+    <string name="notification_action_reply">Reply</string>
+    <string name="notification_action_mute">Mute for 8 hours</string>
+    <string name="notification_action_open">Open session</string>
 </resources>

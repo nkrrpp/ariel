@@ -62,7 +62,7 @@ internal fun RichTextBlock(
             accentColorArgb = accentColor,
         )
     }
-    val resolvedHeight = with(density) { heightPx.toDp() }.coerceAtLeast(MIN_HEIGHT_DP.dp)
+    val resolvedHeight = with(density) { heightPx.toDp() }.coerceAtLeast(MIN_HEIGHT_DP)
 
     AndroidView(
         modifier = modifier
@@ -128,7 +128,11 @@ private fun richTextHtml(
     surfaceColorArgb: Int,
     accentColorArgb: Int,
 ): String {
-    val encoded = Base64.encodeToString(source.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+    val encoded = Base64.encodeToString(
+        com.unsupportedpastels.mercury.core.watch.WatchTagParser.strip(source)
+            .toByteArray(Charsets.UTF_8),
+        Base64.NO_WRAP,
+    )
     val body = when (mode) {
         RichTextMode.Mermaid -> """
             <div id="out" class="diagram"></div>

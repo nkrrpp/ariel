@@ -110,6 +110,8 @@ dependencies {
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.androidx.datastore.preferences)
+  // Durable watch checks survive Doze, process death, and reboot.
+  implementation(libs.androidx.work.runtime.ktx)
   // No Fragment code in Mercury, but the dependency pins the transitive
   // Fragment version: lint's InvalidFragmentVersionForActivityResult fails
   // the build against the older one activity-compose would otherwise pull.

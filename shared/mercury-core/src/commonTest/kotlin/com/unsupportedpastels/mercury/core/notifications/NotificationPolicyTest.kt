@@ -77,9 +77,9 @@ class NotificationPolicyTest {
 
     @Test
     fun completionHeadingsAreExact() {
-        assertEquals("Mercury finished", NotificationTextPolicy.completionHeading(CompletionStatus.FINISHED))
-        assertEquals("Mercury task failed", NotificationTextPolicy.completionHeading(CompletionStatus.FAILED))
-        assertEquals("Mercury task was cancelled", NotificationTextPolicy.completionHeading(CompletionStatus.CANCELLED))
+        assertEquals("Ariel finished", NotificationTextPolicy.completionHeading(CompletionStatus.FINISHED))
+        assertEquals("Ariel task failed", NotificationTextPolicy.completionHeading(CompletionStatus.FAILED))
+        assertEquals("Ariel task was cancelled", NotificationTextPolicy.completionHeading(CompletionStatus.CANCELLED))
     }
 
     @Test

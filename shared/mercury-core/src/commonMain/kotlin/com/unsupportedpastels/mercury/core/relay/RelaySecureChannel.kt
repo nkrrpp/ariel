@@ -31,7 +31,7 @@ internal enum class RelaySecureChannelFailure(val wireReason: String) {
 
 internal class RelaySecureChannelException(
     val failure: RelaySecureChannelFailure,
-) : Exception("Mercury Relay secure channel failed")
+) : Exception("Ariel Relay secure channel failed")
 
 object RelaySecureChannelPolicy {
     const val keyBytes = 32

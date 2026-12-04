@@ -33,6 +33,7 @@ internal object SessionNotificationMute {
     private fun load(context: Context): MutableMap<String, Long> =
         preferences(context).all.entries
             .mapNotNull { (key, value) -> (value as? Long)?.let { key to it } }
+            .toMap()
             .toMutableMap()
 
     private fun persist(context: Context) {

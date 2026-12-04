@@ -440,6 +440,9 @@ internal fun SessionDetailScreen(
                         }
                     }
                 },
+                actions = {
+                    SessionWatchesAction(sessionId = session.id.value)
+                },
             )
         },
     ) { innerPadding ->

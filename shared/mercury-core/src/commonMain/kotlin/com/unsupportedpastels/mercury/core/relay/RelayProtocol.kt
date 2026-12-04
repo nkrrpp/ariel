@@ -43,7 +43,7 @@ enum class RelayProtocolFailure {
 
 class RelayProtocolException(
     val failure: RelayProtocolFailure,
-) : Exception("Mercury Relay protocol validation failed")
+) : Exception("Ariel Relay protocol validation failed")
 
 @OptIn(ExperimentalEncodingApi::class)
 object RelayBase64 {
@@ -393,7 +393,7 @@ class RelayPairedTarget(
     )
 }
 
-internal class RelayTargetCodecException : Exception("Saved Mercury Relay targets are invalid")
+internal class RelayTargetCodecException : Exception("Saved Ariel Relay targets are invalid")
 
 object RelayTargetCodec {
     const val maxTargets = 8

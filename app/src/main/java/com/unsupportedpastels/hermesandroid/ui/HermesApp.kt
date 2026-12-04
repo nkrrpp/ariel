@@ -612,7 +612,6 @@ fun HermesApp(
                     onUpdateServerLabel = updateServerLabel,
                     onSelectServer = onSelectServerOrigin,
                     onRemoveServer = onRemoveServerOrigin,
-                    onTranscriptCachingChanged = onTranscriptCachingChanged,
                     backgroundConnectionEnabled = backgroundConnectionEnabled,
                     onBackgroundConnectionChanged = onBackgroundConnectionChanged,
                     onClearLocalCache = onClearLocalCache,

@@ -168,7 +168,7 @@ internal fun relayConnectionErrorMessage(error: Throwable): String {
     val failure = generateSequence(error) { it.cause }.filterIsInstance<RelayConnectionException>().firstOrNull()?.failure
     return when (failure) {
         RelayConnectionFailure.RoutingRejected ->
-            "The relay refused this phone's pairing token. Remove this relay and pair again from your host's Mercury Relay page."
+            "The relay refused this phone's pairing token. Remove this relay and pair again from your host's Ariel Relay page."
         RelayConnectionFailure.NoHost ->
             "Your Hermes host isn't connected to the relay. Start Hermes on the host, then retry."
         RelayConnectionFailure.NotAuthorized ->

@@ -155,7 +155,7 @@ class RelayLeaseRecoveryEngine(private val profile: String) {
 private fun parse(raw: String): JsonObject = try {
     Json.parseToJsonElement(raw) as? JsonObject ?: fail()
 } catch (_: Exception) { fail() }
-private fun fail(): Nothing = throw IllegalArgumentException("Invalid Mercury lease recovery frame")
+private fun fail(): Nothing = throw IllegalArgumentException("Invalid Ariel lease recovery frame")
 private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)
     ?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() && it.length <= 512 }
 private fun JsonObject.number(key: String): Long? = (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull

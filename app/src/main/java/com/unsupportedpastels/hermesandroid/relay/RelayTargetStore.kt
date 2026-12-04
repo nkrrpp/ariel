@@ -25,7 +25,7 @@ enum class RelayTargetStoreFailure {
 
 class RelayTargetStoreException(
     val failure: RelayTargetStoreFailure,
-) : Exception("Mercury Relay target storage failed")
+) : Exception("Ariel Relay target storage failed")
 
 interface RelayTargetRepository {
     suspend fun load(): List<RelayPairedTarget>

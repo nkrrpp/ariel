@@ -179,6 +179,8 @@ class HermesConnectionViewModel(
     private val appForegroundStates: StateFlow<Boolean> = MutableStateFlow(true),
     private val relayNetworkAvailable: StateFlow<Boolean> = MutableStateFlow(true),
     private val notifications: TurnNotificationController = NoOpTurnNotificationController,
+    private val watchRegistrar: com.unsupportedpastels.hermesandroid.watch.WatchRegistrar =
+        com.unsupportedpastels.hermesandroid.watch.NoOpWatchRegistrar,
     private val sessionFilterRepository: SessionFilterRepository? = null,
     private val speechStreamConnector: SpeechStreamConnector? = null,
     private val videoCache: ManagedVideoCache? = null,
@@ -580,7 +582,7 @@ class HermesConnectionViewModel(
         return openSession(durableSessionId)
     }
 
-    /** Connects through one approved Mercury Relay target without probing its router as Hermes REST. */
+    /** Connects through one approved Ariel Relay target without probing its router as Hermes REST. */
     fun connectRelay(target: RelayPairedTarget, profile: String = "default"): Job {
         if (target.status != RelayTargetStatus.Approved) return viewModelScope.launch { }
         val factory = relaySessionFactory ?: return viewModelScope.launch { }
@@ -3284,7 +3286,7 @@ class HermesConnectionViewModel(
             }
             relayReader?.takeIf { relayReaderKey == key } ?: run {
                 val created = relaySessionFactory?.invoke(target, profile, null)
-                    ?: throw HermesConnectionException("Mercury Relay chat is unavailable")
+                    ?: throw HermesConnectionException("Ariel Relay chat is unavailable")
                 val previous = relayReader
                 relayReader = created
                 relayReaderKey = key
@@ -3300,8 +3302,8 @@ class HermesConnectionViewModel(
     }
 
     /** Drops the pooled reader; the next open creates a fresh admitted session. */
-    private fun closeRelayReader() {
-        relayReader?.let(::closeChatSessionNonCancellably)
+    private suspend fun closeRelayReader() {
+        closeChatSessionNonCancellably(relayReader)
         relayReader = null
         relayReaderKey = null
     }
@@ -5197,7 +5199,7 @@ class HermesConnectionViewModel(
                 relayTarget,
                 localDraftSession(durableSessionId)?.profile ?: mutableSnapshots.value.selectedProfile,
                 RelayAdmissionEnvelope.channelForSession(durableSessionId.value),
-            ) ?: throw HermesConnectionException("Mercury Relay chat is unavailable")
+            ) ?: throw HermesConnectionException("Ariel Relay chat is unavailable")
         } else {
             connector!!.connect(origin, accessToken)
         }
@@ -5618,6 +5620,13 @@ class HermesConnectionViewModel(
                             event.text.orEmpty(),
                             event.status,
                         )
+                        // A response may carry `<!-- ariel:watch {...} -->` tags;
+                        // registration is idempotent, so replays are harmless.
+                        watchRegistrar.registerFromAssistantMessage(
+                            durableSessionId,
+                            sessionTitle(durableSessionId),
+                            event.text.orEmpty(),
+                        )
                         // The controller remains connected after a normal completion, so the
                         // runtime marker is retained (maintenance stays available while idle).
                         // It is removed when the controller is detached (error, stop, or
@@ -5818,7 +5827,7 @@ class HermesConnectionViewModel(
                         relayTarget,
                         profile,
                         RelayAdmissionEnvelope.channelForSession(durableSessionId.value),
-                    ) ?: throw HermesConnectionException("Mercury Relay chat is unavailable")
+                    ) ?: throw HermesConnectionException("Ariel Relay chat is unavailable")
                 } else {
                     connector!!.connect(origin, token)
                 }
@@ -7257,6 +7266,8 @@ class HermesConnectionViewModel(
         private val projectConnector: HermesChatConnector? = null,
         private val cacheRepository: OfflineCacheRepository? = null,
         private val nowEpochSeconds: () -> Long = { System.currentTimeMillis() / 1_000L },
+        private val watchRegistrar: com.unsupportedpastels.hermesandroid.watch.WatchRegistrar =
+            com.unsupportedpastels.hermesandroid.watch.NoOpWatchRegistrar,
         private val sessionFilterRepository: SessionFilterRepository? = null,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
@@ -7274,6 +7285,7 @@ class HermesConnectionViewModel(
                 projectConnector = projectConnector,
                 cacheRepository = cacheRepository,
                 nowEpochSeconds = nowEpochSeconds,
+                watchRegistrar = watchRegistrar,
                 sessionFilterRepository = sessionFilterRepository,
             ) as T
         }
@@ -7372,6 +7384,7 @@ class HermesConnectionViewModel(
                 appForegroundStates = HermesAppForeground.states,
                 relayNetworkAvailable = relayNetwork.available,
                 notifications = AndroidTurnNotificationController(context),
+                watchRegistrar = com.unsupportedpastels.hermesandroid.watch.AndroidWatchRegistrar(context),
                 sessionFilterRepository = DataStoreSessionFilterRepository(context),
                 speechStreamConnector = StreamingSpeechTransport(
                     ticketClient = KtorWsTicketClient(httpClient),

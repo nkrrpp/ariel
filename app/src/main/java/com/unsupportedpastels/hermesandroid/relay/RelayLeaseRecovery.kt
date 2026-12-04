@@ -80,7 +80,7 @@ class RelayLeaseRecoverySocket(
     companion object {
         val CHILD_EVENTS = RelayLeaseRecoveryEngine.CHILD_EVENTS
         fun binding(value: JsonElement?): RelayLeaseBinding? = value?.let { RelayRecoveryDecoder.binding(it.toString()) }
-        private fun fail(): Nothing = throw HermesChatProtocolException("Invalid Mercury lease recovery frame")
+        private fun fail(): Nothing = throw HermesChatProtocolException("Invalid Ariel lease recovery frame")
         private inline fun <T> protocol(block: () -> T): T = try { block() } catch (_: IllegalArgumentException) { fail() }
     }
 }

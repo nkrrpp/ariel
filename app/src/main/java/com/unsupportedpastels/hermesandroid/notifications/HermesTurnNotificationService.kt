@@ -4,7 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.RemoteInput
+import androidx.core.app.RemoteInput
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -180,7 +180,11 @@ internal object SessionNotificationPoster {
             .setContentIntent(openAppIntent(context, sessionId.value))
             .addAction(replyAction(context, sessionId, kind))
             .addAction(muteAction(context, sessionId))
-            .addAction(0, "Open session", openAppIntent(context, sessionId.value))
+            .addAction(
+                0,
+                context.getString(R.string.notification_action_open),
+                openAppIntent(context, sessionId.value),
+            )
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -192,6 +196,52 @@ internal object SessionNotificationPoster {
         val manager = notificationManager(context)
         manager.cancel(notificationId(sessionId.value, INPUT_KIND))
         manager.cancel(notificationId(sessionId.value, COMPLETE_KIND))
+    }
+
+    /**
+     * Watch alerts are deliberately outside the per-session mute and visibility
+     * gates: a watch exists precisely to reach the user when they are not
+     * looking at the session.
+     */
+    fun postWatchComplete(
+        context: Context,
+        watchNotificationId: Int,
+        sessionId: DurableSessionId?,
+        title: String,
+        body: String,
+    ) {
+        postWatch(context, watchNotificationId, sessionId, CHANNEL_WATCH, title, body)
+    }
+
+    fun postWatchError(
+        context: Context,
+        watchNotificationId: Int,
+        sessionId: DurableSessionId?,
+        title: String,
+        body: String,
+    ) {
+        postWatch(context, watchNotificationId, sessionId, CHANNEL_ERROR, title, body)
+    }
+
+    private fun postWatch(
+        context: Context,
+        notificationId: Int,
+        sessionId: DurableSessionId?,
+        channel: String,
+        title: String,
+        body: String,
+    ) {
+        val builder = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(openAppIntent(context, sessionId?.value))
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+        notificationManager(context).notify(notificationId, builder.build())
     }
 
     /**
@@ -211,25 +261,47 @@ internal object SessionNotificationPoster {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .build()
 
-    internal fun notificationManager(context: Context): NotificationManager {
+    private fun notificationManager(context: Context): NotificationManager {
         val manager = context.getSystemService(NotificationManager::class.java)
-        ensureChannels(manager)
+        ensureChannels(manager, context.applicationContext)
         return manager
     }
 
     /** Channel creation only; used by the service before it posts anything. */
     internal fun ensureChannels(context: Context) {
-        ensureChannels(context.getSystemService(NotificationManager::class.java))
+        ensureChannels(context.getSystemService(NotificationManager::class.java), context.applicationContext)
     }
 
-    private fun ensureChannels(manager: NotificationManager) {
+    private fun ensureChannels(manager: NotificationManager, context: Context) {
         // Channel creation is a binder call; every post would otherwise repeat it.
         if (channelsEnsured) return
         channelsEnsured = true
         manager.createNotificationChannels(listOf(
-            NotificationChannel(CHANNEL_ACTIVE, "Active Hermes tasks", NotificationManager.IMPORTANCE_LOW),
-            NotificationChannel(CHANNEL_ATTENTION, "Hermes needs attention", NotificationManager.IMPORTANCE_HIGH),
-            NotificationChannel(CHANNEL_COMPLETE, "Completed Hermes tasks", NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(
+                CHANNEL_ACTIVE,
+                context.getString(R.string.notification_channel_active),
+                NotificationManager.IMPORTANCE_LOW,
+            ),
+            NotificationChannel(
+                CHANNEL_ATTENTION,
+                context.getString(R.string.notification_channel_attention),
+                NotificationManager.IMPORTANCE_HIGH,
+            ),
+            NotificationChannel(
+                CHANNEL_COMPLETE,
+                context.getString(R.string.notification_channel_complete),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ),
+            NotificationChannel(
+                CHANNEL_ERROR,
+                context.getString(R.string.notification_channel_error),
+                NotificationManager.IMPORTANCE_HIGH,
+            ),
+            NotificationChannel(
+                CHANNEL_WATCH,
+                context.getString(R.string.notification_channel_watch),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ),
         ))
     }
 
@@ -248,9 +320,9 @@ internal object SessionNotificationPoster {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
         )
         val remoteInput = RemoteInput.Builder(SessionReplyReceiver.KEY_REPLY)
-            .setLabel("Reply")
+            .setLabel(context.getString(R.string.notification_action_reply))
             .build()
-        return NotificationCompat.Action.Builder(0, "Reply", pendingIntent)
+        return NotificationCompat.Action.Builder(0, context.getString(R.string.notification_action_reply), pendingIntent)
             .addRemoteInput(remoteInput)
             .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
             .build()
@@ -264,7 +336,11 @@ internal object SessionNotificationPoster {
             SessionMuteReceiver.intent(context, sessionId),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        return NotificationCompat.Action.Builder(0, "Mute for 8 hours", pendingIntent).build()
+        return NotificationCompat.Action.Builder(
+            0,
+            context.getString(R.string.notification_action_mute),
+            pendingIntent,
+        ).build()
     }
 
     private fun openAppIntent(context: Context, sessionId: String?): PendingIntent {
@@ -290,6 +366,8 @@ internal object SessionNotificationPoster {
     private const val CHANNEL_ACTIVE = "hermes_active_tasks"
     private const val CHANNEL_ATTENTION = "hermes_task_attention"
     private const val CHANNEL_COMPLETE = "hermes_task_complete"
+    private const val CHANNEL_ERROR = "ariel_error_alerts"
+    private const val CHANNEL_WATCH = "ariel_watch_notices"
     private const val INPUT_KIND = 1
     private const val COMPLETE_KIND = 2
     private const val MUTE_KIND = 3
