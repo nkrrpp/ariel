@@ -161,6 +161,7 @@ fun HermesApp(
     onCompressSession: (DurableSessionId, String?) -> Unit = { _, _ -> },
     onUndoSession: (DurableSessionId) -> Unit = {},
     onBranchSession: (DurableSessionId, Int?, String?) -> Unit = { _, _, _ -> },
+    onInterruptSubagent: (DurableSessionId, String) -> Unit = { _, _ -> },
     onRefreshCronJobs: () -> Unit = {},
     onCronJobAction: (String, CronJobAction) -> Unit = { _, _ -> },
     onRunCronJob: (String) -> Unit = {},
@@ -901,6 +902,10 @@ fun HermesApp(
                             hostReferences[referenceKey] = (stagedHostReferences + reference)
                                 .distinct()
                                 .joinToString("\n")
+                        },
+                        delegationStatus = snapshot.delegationStatus,
+                        onInterruptSubagent = { subagentId ->
+                            onInterruptSubagent(session.id, subagentId)
                         },
                     )
                 }

@@ -104,6 +104,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import com.unsupportedpastels.hermesandroid.app.ComposerAttachment
+import com.unsupportedpastels.hermesandroid.app.DelegationStatus
 import com.unsupportedpastels.hermesandroid.app.RunEventState
 import com.unsupportedpastels.hermesandroid.app.RunInteractionLifecycle
 import com.unsupportedpastels.hermesandroid.app.RunToolState
@@ -227,6 +228,8 @@ internal fun SessionDetailScreen(
     onLoadHostFiles: suspend (String?) -> Result<HostFileListing>,
     onLoadManagedFile: suspend (String) -> Result<HostFileContent>,
     onAttachHostReference: (String) -> Unit,
+    delegationStatus: DelegationStatus = DelegationStatus(),
+    onInterruptSubagent: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -236,6 +239,7 @@ internal fun SessionDetailScreen(
     val transcriptScope = rememberCoroutineScope()
     val readAloudSession = rememberReadAloudSession(readAloud, session.id.value)
     var showSessionInsights by remember(session.id) { mutableStateOf(false) }
+    var showSubagentRoster by remember(session.id) { mutableStateOf(false) }
     var showHostFiles by remember(session.id) { mutableStateOf(false) }
     var showArtifacts by remember(session.id) { mutableStateOf(false) }
     var attachmentMenuOpen by remember(session.id) { mutableStateOf(false) }
@@ -417,6 +421,13 @@ internal fun SessionDetailScreen(
         }
     }
 
+    if (showSubagentRoster) {
+        SessionDelegationSheet(
+            status = delegationStatus,
+            onInterruptSubagent = onInterruptSubagent,
+            onDismiss = { showSubagentRoster = false },
+        )
+    }
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
@@ -430,6 +441,13 @@ internal fun SessionDetailScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
+                actions = {
+                    DelegationHeaderBadge(
+                        status = delegationStatus,
+                        onClick = { showSubagentRoster = true },
+                    )
+                    SessionWatchesAction(sessionId = session.id.value)
+                },
                 navigationIcon = {
                     if (showBack) {
                         IconButton(
@@ -439,9 +457,6 @@ internal fun SessionDetailScreen(
                             Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null)
                         }
                     }
-                },
-                actions = {
-                    SessionWatchesAction(sessionId = session.id.value)
                 },
             )
         },

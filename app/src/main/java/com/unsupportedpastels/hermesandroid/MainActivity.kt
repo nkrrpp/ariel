@@ -544,6 +544,9 @@ internal fun HermesAppHost(
         onRefreshDurableSessions = { archivedOnly ->
             connectionViewModel?.refreshDurableSessions(archivedOnly)
         },
+        onInterruptSubagent = { sessionId, subagentId ->
+            connectionViewModel?.interruptSubagent(sessionId, subagentId)
+        },
         onSetProfileDefaultModel = { selection, confirm ->
             connectionViewModel?.setProfileDefaultModel(selection, confirm)
                 ?: ModelSwitchResult(accepted = false)
