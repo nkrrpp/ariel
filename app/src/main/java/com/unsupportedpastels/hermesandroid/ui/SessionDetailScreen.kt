@@ -1,6 +1,7 @@
 package com.unsupportedpastels.hermesandroid.ui
 
 import android.content.Context
+import android.content.res.Configuration
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -21,6 +22,12 @@ import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -91,6 +98,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
@@ -258,6 +266,10 @@ internal fun SessionDetailScreen(
     // Keep the exact draft (including whitespace) until the controller acknowledges
     // this submission. Optimistic transcript rows are not acceptance evidence.
     var pendingSend by remember(session.id, voiceInputScopeKey) { mutableStateOf<PendingComposerSend?>(null) }
+    // Text that left the composer but has not come back as a host transcript row yet
+    // (a queued send waits for its own turn). Drawn at the transcript tail so the user
+    // can see what they sent while the agent is still working.
+    var optimisticSend by remember(session.id, voiceInputScopeKey) { mutableStateOf<OptimisticSend?>(null) }
     val connectionBusy = chat.connectionPhase != ChatConnectionPhase.Idle
     val controlledTurn = showStop && chat.isSending && !connectionBusy
     val currentDraft by rememberUpdatedState(draft)
@@ -291,6 +303,16 @@ internal fun SessionDetailScreen(
     val hasRunStateContent = chat.runState.hasVisibleContent()
     val turnActive = chat.isSending || connectionBusy || pendingSend != null
     val transcriptEntries = remember(chat.messages, turnActive) { foldTranscriptTurns(chat.messages, turnActive) }
+    // Identity is the transcript's own counters, not the text: a repeated message and one
+    // whose words appear inside an earlier prompt both still show here, and both retire
+    // the moment the host adds its row.
+    val pendingSendRows = remember(chat.messages, optimisticSend, chat.rejectedSubmissionCount) {
+        val userCount = chat.messages.count { it.role == ChatMessageRole.User }
+        userCount to OptimisticSendPolicy.visible(optimisticSend, userCount, chat.rejectedSubmissionCount)
+    }
+    val userMessageCount = pendingSendRows.first
+    val pendingSendRow = pendingSendRows.second
+    val pendingPrompt = pendingSendRow?.typed
     var showActivity by remember(session.id) { mutableStateOf(false) }
     var activityNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(session.id) {
@@ -333,7 +355,9 @@ internal fun SessionDetailScreen(
     )))
 
     val timelineLastIndex = (
-        transcriptEntries.size + if (hasRunStateContent) 1 else 0
+        transcriptEntries.size +
+            (if (hasRunStateContent) 1 else 0) +
+            (if (pendingPrompt != null) 1 else 0)
     ).minus(1).coerceAtLeast(0)
     val transcriptListState = rememberLazyListState(
         initialFirstVisibleItemIndex = timelineLastIndex,
@@ -384,6 +408,7 @@ internal fun SessionDetailScreen(
     var lastFollowedMessageCount by remember(session.id) { mutableStateOf(chat.messages.size) }
     LaunchedEffect(
         transcriptEntries.size,
+        pendingPrompt,
         turnActive,
         chat.messages.size,
         chat.messages.lastOrNull()?.text?.length,
@@ -413,12 +438,27 @@ internal fun SessionDetailScreen(
         when {
             chat.acceptedSubmissionCount > pending.acceptedCount &&
                 chat.acceptedSubmissionText == pending.prompt -> {
-                if (draft == pending.draft) onDraftChanged("")
+                when {
+                    draft == pending.draft -> onDraftChanged("")
+                    // A keyboard user kept typing before the ack landed: strip the text
+                    // that was actually sent and keep what came after it, so the sent
+                    // message cannot be sent a second time.
+                    draft.startsWith(pending.draft) ->
+                        onDraftChanged(draft.removePrefix(pending.draft).trimStart('\n'))
+                }
                 pendingSend = null
             }
             chat.rejectedSubmissionCount > pending.rejectedCount &&
                 chat.rejectedSubmissionText == pending.prompt -> pendingSend = null
         }
+    }
+    // Retire the optimistic row when the host's own row lands, or when the send was
+    // rejected. The draft itself is left to the acceptance path: it survives until the
+    // host answers, so it can be restored after a process death.
+    LaunchedEffect(pendingSendRow, userMessageCount, chat.rejectedSubmissionCount) {
+        if (optimisticSend == null) return@LaunchedEffect
+        if (pendingSendRow != null) return@LaunchedEffect
+        optimisticSend = null
     }
 
     if (showSubagentRoster) {
@@ -490,7 +530,7 @@ internal fun SessionDetailScreen(
                 )
             }
             when {
-                chat.isLoading && chat.messages.isEmpty() -> {
+                chat.isLoading && chat.messages.isEmpty() && pendingPrompt == null -> {
                     Box(
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         contentAlignment = Alignment.Center,
@@ -498,7 +538,7 @@ internal fun SessionDetailScreen(
                         Text("Loading transcript…")
                     }
                 }
-                chat.messages.isEmpty() && !hasRunStateContent -> {
+                chat.messages.isEmpty() && !hasRunStateContent && pendingPrompt == null -> {
                     Box(
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         contentAlignment = Alignment.Center,
@@ -642,6 +682,54 @@ internal fun SessionDetailScreen(
                                 )
                             }
                         }
+                        // The user's own message the moment it leaves the composer, so a
+                        // queued send is visible instead of silent until its turn starts.
+                        if (pendingPrompt != null) {
+                            item(key = "pending-send") {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .semantics(mergeDescendants = true) {
+                                            stateDescription = if (pendingSendRow?.queued == true) {
+                                                "Queued, waiting for the running turn"
+                                            } else {
+                                                "Sending"
+                                            }
+                                        },
+                                    horizontalAlignment = Alignment.End,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    if (pendingSendRow?.queued == true) {
+                                        Text(
+                                            "Queued",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(
+                                            topStart = 18.dp,
+                                            topEnd = 18.dp,
+                                            bottomEnd = 4.dp,
+                                            bottomStart = 18.dp,
+                                        ),
+                                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier
+                                            .padding(start = 48.dp)
+                                            .width(IntrinsicSize.Max),
+                                    ) {
+                                        MarkdownMessage(
+                                            pendingPrompt,
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                            loadManagedImage = { path -> onLoadManagedImage(path).getOrThrow() },
+                                            loadManagedVideo = onLoadManagedVideo,
+                                            peekManagedVideo = onPeekManagedVideo,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                         // Discord-style jump-to-bottom pill: shown only when the
                         // user has scrolled up off the latest message. Hidden when
@@ -710,6 +798,7 @@ internal fun SessionDetailScreen(
                         TextButton(onClick = {
                             pendingSend?.let { if (draft == it.draft) onDraftChanged("") }
                             pendingSend = null
+                            optimisticSend = null
                             onDiscardUncertainQueue()
                         }) { Text("Discard local queue attempt") }
                         Text("Does not cancel or resend server work. Check the transcript before repeating the message.",
@@ -767,6 +856,14 @@ internal fun SessionDetailScreen(
             // Keep the composer available during a controlled turn so the user can
             // issue the server's /steer command through the normal send path.
             val composerEnabled = true
+            // A physical keyboard's Enter sends; Shift+Enter still inserts a newline.
+            // A touch keyboard's Enter arrives as a text edit, not a key event, so it
+            // keeps inserting newlines. The key handler is installed only while a
+            // physical keyboard is attached — that also covers OEM on-screen keyboards
+            // that dispatch Enter as a key event.
+            val hardwareKeyboardAttached = LocalConfiguration.current.keyboard.let { keyboard ->
+                keyboard == Configuration.KEYBOARD_QWERTY || keyboard == Configuration.KEYBOARD_12KEY
+            }
             val submissionEnabled = canSend && !chat.isLoading && !connectionBusy && pendingSend == null
             val attachmentsEnabled = submissionEnabled && !chat.isSending
             // Ordinary active-turn text queues; explicit /steer remains guidance.
@@ -900,6 +997,86 @@ internal fun SessionDetailScreen(
                             selection = TextRange(draft.length),
                         )
                     }
+                    // One submit path for the send button and a physical keyboard's
+                    // Enter, so both route /steer, queue-while-running and the model or
+                    // reasoning commands identically.
+                    val composerSubmitEnabled = submissionEnabled &&
+                        !chat.isQueueSubmitting &&
+                        !stopping &&
+                        canSubmitDuringActiveTurn &&
+                        (draft.isNotBlank() || attachments.isNotEmpty())
+                    // keepFocus: a keyboard submit leaves the caret in the composer so the
+                    // next message can be typed without touching the screen.
+                    val submitComposer: (Boolean) -> Unit = { keepFocus ->
+                        // Dictation always stops on submit; only the caret and the
+                        // on-screen keyboard stay put for a keyboard-initiated send.
+                        deviceSpeechController.finish()
+                        if (!keepFocus) {
+                            keyboardController?.hide()
+                            focusManager.clearFocus()
+                        }
+                        val action = ComposerRoutingPolicy.route(
+                            draft = draft,
+                            turnActive = chat.isSending && controlledTurn,
+                            hasAttachments = attachments.isNotEmpty() || hostReferences.isNotEmpty(),
+                        )
+                        when (action) {
+                            ComposerAction.OpenModelPicker -> {
+                                pendingSend = null
+                                optimisticSend = null
+                                onDraftChanged("")
+                                onOpenModelPicker()
+                            }
+                            is ComposerAction.SetReasoning -> {
+                                pendingSend = null
+                                optimisticSend = null
+                                onDraftChanged("")
+                                onReasoningSelected(action.effort)
+                            }
+                            is ComposerAction.Steer -> {
+                                pendingSend = null
+                                optimisticSend = null
+                                onDraftChanged("")
+                                onSteer(action.text)
+                            }
+                            is ComposerAction.Reject -> {
+                                // Same wording as iOS: the reason is shown, never swallowed.
+                                attachmentError = when (action.reason) {
+                                    ComposerRejection.BlankPrompt -> null
+                                    ComposerRejection.BlankSteer -> "Enter guidance after /steer."
+                                    ComposerRejection.NoActiveTurnToSteer -> "There is no active turn to steer."
+                                    ComposerRejection.AttachmentsUnavailableWhileSteering ->
+                                        "Attachments are unavailable while steering an active turn."
+                                }
+                            }
+                            is ComposerAction.Submit, is ComposerAction.Queue -> {
+                                val message = when (action) {
+                                    is ComposerAction.Submit -> action.text
+                                    is ComposerAction.Queue -> action.text
+                                }
+                                // Match the host's reference-prefixed prompt, but
+                                // only clear the unchanged local text draft.
+                                val submittedText = (hostReferences + message.takeIf(String::isNotBlank))
+                                    .filterNotNull().joinToString("\n").trim()
+                                pendingSend = PendingComposerSend(
+                                    draft, submittedText, chat.acceptedSubmissionCount,
+                                    chat.rejectedSubmissionCount,
+                                )
+                                onSend(message)
+                                // The draft stays until the host accepts it (recovery after a
+                                // process death restores it), so only the queued-row identity
+                                // is recorded here — the acceptance path strips the sent text
+                                // and keeps whatever the user typed after it.
+                                optimisticSend = OptimisticSend(
+                                    typed = message.trim(),
+                                    queued = chat.isSending || connectionBusy,
+                                    userCount = userMessageCount,
+                                    rejectedCount = chat.rejectedSubmissionCount,
+                                ).takeIf { it.typed.isNotEmpty() }
+                                followBottom = true
+                            }
+                        }
+                    }
                     BasicTextField(
                         value = draftFieldValue,
                         onValueChange = { newValue ->
@@ -913,7 +1090,27 @@ internal fun SessionDetailScreen(
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 44.dp, max = 132.dp),
+                            .heightIn(min = 44.dp, max = 132.dp)
+                            .onPreviewKeyEvent { event ->
+                                // Only a physical keyboard produces this event; a touch
+                                // keyboard's Enter is a text edit and still inserts a
+                                // newline. Shift+Enter keeps the newline on hardware too.
+                                if (!hardwareKeyboardAttached ||
+                                    event.type != KeyEventType.KeyDown ||
+                                    event.isShiftPressed ||
+                                    (event.key != Key.Enter && event.key != Key.NumPadEnter)
+                                ) {
+                                    return@onPreviewKeyEvent false
+                                }
+                                // Only a real submit is consumed; otherwise the field keeps
+                                // its own newline so Enter never silently does nothing.
+                                if (composerSubmitEnabled) {
+                                    submitComposer(true)
+                                    true
+                                } else {
+                                    false
+                                }
+                            },
                         textStyle = MaterialTheme.typography.bodyLarge.copy(
                             color = if (composerEnabled) {
                                 MaterialTheme.colorScheme.onSurface
@@ -990,70 +1187,8 @@ internal fun SessionDetailScreen(
                         }
                     } else {
                         FilledIconButton(
-                        onClick = {
-                            deviceSpeechController.finish()
-                            keyboardController?.hide()
-                            focusManager.clearFocus()
-                            val action = ComposerRoutingPolicy.route(
-                                draft = draft,
-                                turnActive = chat.isSending && controlledTurn,
-                                hasAttachments = attachments.isNotEmpty() || hostReferences.isNotEmpty(),
-                            )
-                            when (action) {
-                                ComposerAction.OpenModelPicker -> {
-                                    pendingSend = null
-                                    onDraftChanged("")
-                                    onOpenModelPicker()
-                                }
-                                is ComposerAction.SetReasoning -> {
-                                    pendingSend = null
-                                    onDraftChanged("")
-                                    onReasoningSelected(action.effort)
-                                }
-                                is ComposerAction.Steer -> {
-                                    pendingSend = null
-                                    onDraftChanged("")
-                                    onSteer(action.text)
-                                }
-                                is ComposerAction.Reject -> {
-                                    // Same wording as iOS: the reason is shown, never swallowed.
-                                    attachmentError = when (action.reason) {
-                                        ComposerRejection.BlankPrompt -> null
-                                        ComposerRejection.BlankSteer -> "Enter guidance after /steer."
-                                        ComposerRejection.NoActiveTurnToSteer -> "There is no active turn to steer."
-                                        ComposerRejection.AttachmentsUnavailableWhileSteering ->
-                                            "Attachments are unavailable while steering an active turn."
-                                    }
-                                }
-                                is ComposerAction.Submit, is ComposerAction.Queue -> {
-                                    val message = when (action) {
-                                        is ComposerAction.Submit -> action.text
-                                        is ComposerAction.Queue -> action.text
-                                    }
-                                    // Match the host's reference-prefixed prompt, but
-                                    // only clear the unchanged local text draft.
-                                    val submittedText = (hostReferences + message.takeIf(String::isNotBlank))
-                                        .filterNotNull().joinToString("\n").trim()
-                                    pendingSend = PendingComposerSend(
-                                        draft, submittedText, chat.acceptedSubmissionCount,
-                                        chat.rejectedSubmissionCount,
-                                    )
-                                    onSend(message)
-                                    followBottom = true
-                                    transcriptScope.launch {
-                                        transcriptListState.scrollToItem(
-                                            timelineLastIndex,
-                                            TranscriptEndScrollOffset,
-                                        )
-                                    }
-                                }
-                            }
-                        },
-                        enabled = submissionEnabled &&
-                            !chat.isQueueSubmitting &&
-                            !stopping &&
-                            canSubmitDuringActiveTurn &&
-                            (draft.isNotBlank() || attachments.isNotEmpty()),
+                        onClick = { submitComposer(false) },
+                        enabled = composerSubmitEnabled,
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -1076,6 +1211,14 @@ internal fun SessionDetailScreen(
                         Icon(Icons.Outlined.ArrowUpward, contentDescription = null)
                     }
                     }
+                }
+                if (hardwareKeyboardAttached) {
+                    Text(
+                        "Enter sends · Shift+Enter new line",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 14.dp, bottom = 6.dp),
+                    )
                 }
             }
             }
