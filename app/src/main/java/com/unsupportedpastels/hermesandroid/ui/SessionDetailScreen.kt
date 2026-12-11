@@ -34,6 +34,10 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import com.unsupportedpastels.mercury.core.transcript.QuoteBlock
+import com.unsupportedpastels.mercury.core.transcript.QuoteReference
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -266,6 +270,9 @@ internal fun SessionDetailScreen(
     // Keep the exact draft (including whitespace) until the controller acknowledges
     // this submission. Optimistic transcript rows are not acceptance evidence.
     var pendingSend by remember(session.id, voiceInputScopeKey) { mutableStateOf<PendingComposerSend?>(null) }
+
+    // 길게 누른 메시지가 여기 담긴다: 보낼 때 전문과 표시한 위치가 함께 나간다.
+    var quoted by remember(session.id) { mutableStateOf<QuoteReference?>(null) }
     // Text that left the composer but has not come back as a host transcript row yet
     // (a queued send waits for its own turn). Drawn at the transcript tail so the user
     // can see what they sent while the agent is still working.
@@ -570,7 +577,18 @@ internal fun SessionDetailScreen(
                             }
                             entry as FoldedEntry.Single
                             val message = entry.message
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(
+                                modifier = Modifier.pointerInput(message.text) {
+                                    detectTapGestures(
+                                        onLongPress = {
+                                            if (message.text.isNotBlank()) {
+                                                quoted = QuoteReference(message.text)
+                                            }
+                                        },
+                                    )
+                                },
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
                                 if (message.role == ChatMessageRole.System) {
                                     Text(
                                         "System",
@@ -595,6 +613,18 @@ internal fun SessionDetailScreen(
                                             },
                                             loadManagedVideo = onLoadManagedVideo,
                                             peekManagedVideo = onPeekManagedVideo,
+                                        )
+                                    }
+                                    // 호스트가 세션에 끼워 넣은 알림(백그라운드 종료·서브에이전트 완료)은
+                                    // 사람이 쓴 말이 아니다: 말풍선 대신 아이콘 한 줄로 그린다.
+                                    isInternalNotice(
+                                        message.role.name.lowercase(),
+                                        message.text,
+                                        message.displayKind,
+                                    ) -> {
+                                        InternalNoticeRow(
+                                            message.text,
+                                            Modifier.padding(end = 48.dp),
                                         )
                                     }
                                     message.role == ChatMessageRole.User -> {
@@ -1054,15 +1084,19 @@ internal fun SessionDetailScreen(
                                     is ComposerAction.Submit -> action.text
                                     is ComposerAction.Queue -> action.text
                                 }
+                                // 인용은 메시지 앞에 붙여 보낸다: 문맥은 인용문이 들고, 대화 순서는 그대로 둔다.
+                                val outgoing = quoted?.let { quote -> QuoteBlock.format(quote) + "\n\n" + message }
+                                    ?: message
                                 // Match the host's reference-prefixed prompt, but
                                 // only clear the unchanged local text draft.
-                                val submittedText = (hostReferences + message.takeIf(String::isNotBlank))
+                                val submittedText = (hostReferences + outgoing.takeIf(String::isNotBlank))
                                     .filterNotNull().joinToString("\n").trim()
                                 pendingSend = PendingComposerSend(
                                     draft, submittedText, chat.acceptedSubmissionCount,
                                     chat.rejectedSubmissionCount,
                                 )
-                                onSend(message)
+                                onSend(outgoing)
+                                quoted = null
                                 // The draft stays until the host accepts it (recovery after a
                                 // process death restores it), so only the queued-row identity
                                 // is recorded here — the acceptance path strips the sent text

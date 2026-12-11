@@ -168,12 +168,9 @@ internal fun TurnActivityGroup(
                                         innerExpanded, { innerExpanded = !innerExpanded })
                                 }
                                 if (group.message.text.isNotBlank()) {
-                                    if (com.unsupportedpastels.mercury.core.transcript.InternalCompletionNotice.isNotice(
+                                    if (isInternalNotice(
                                             group.message.role.name.lowercase(), group.message.text, group.message.displayKind)) {
-                                        androidx.compose.foundation.text.selection.SelectionContainer {
-                                            Text(group.message.text, style = MaterialTheme.typography.bodySmall,
-                                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-                                        }
+                                        InternalNoticeRow(group.message.text)
                                     } else {
                                         MarkdownMessage(group.message.text, loadManagedImage = loadManagedImage,
                                             loadManagedVideo = loadManagedVideo, peekManagedVideo = peekManagedVideo)
