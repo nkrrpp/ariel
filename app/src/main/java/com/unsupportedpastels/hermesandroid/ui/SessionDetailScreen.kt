@@ -54,6 +54,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AssistChip
@@ -273,6 +274,11 @@ internal fun SessionDetailScreen(
 
     // 길게 누른 메시지가 여기 담긴다: 보낼 때 전문과 표시한 위치가 함께 나간다.
     var quoted by remember(session.id) { mutableStateOf<QuoteReference?>(null) }
+    var quotedIndex by remember(session.id) { mutableStateOf<Int?>(null) }
+    var highlightedIndex by remember(session.id) { mutableStateOf<Int?>(null) }
+
+    // 인용 칩에서 원문으로 이동할 때만 쓰는 스코프.
+    val quoteJumpScope = rememberCoroutineScope()
     // Text that left the composer but has not come back as a host transcript row yet
     // (a queued send waits for its own turn). Drawn at the transcript tail so the user
     // can see what they sent while the agent is still working.
@@ -562,18 +568,18 @@ internal fun SessionDetailScreen(
                             .testTag("Session timeline"),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        items(
+                        itemsIndexed(
                             items = transcriptEntries,
-                            key = { entry ->
+                            key = { _, entry ->
                                 foldedEntryKey(entry, chat)
                             },
-                        ) { entry ->
+                        ) { entryIndex, entry ->
                             if (entry is FoldedEntry.TurnActivity) {
                                 var expanded by rememberSaveable(session.id.value, foldedEntryKey(entry, chat)) { mutableStateOf(false) }
                                 TurnActivityGroup(entry, expanded, { expanded = !expanded }, session.id.value,
                                     loadManagedImage = { path -> onLoadManagedImage(path).getOrThrow() },
                                     loadManagedVideo = onLoadManagedVideo, peekManagedVideo = onPeekManagedVideo)
-                                return@items
+                                return@itemsIndexed
                             }
                             entry as FoldedEntry.Single
                             val message = entry.message
@@ -583,6 +589,7 @@ internal fun SessionDetailScreen(
                                         onLongPress = {
                                             if (message.text.isNotBlank()) {
                                                 quoted = QuoteReference(message.text)
+                                                quotedIndex = entryIndex
                                             }
                                         },
                                     )
@@ -980,6 +987,18 @@ internal fun SessionDetailScreen(
             ) {
                 Column {
                 ComposerActivityLine(line, chat.progress.turnStartedAtEpochMillis, { showActivity = true })
+                quoted?.let { quote ->
+                    QuoteChip(
+                        preview = quote.text.lineSequence().first().take(48),
+                        onJump = {
+                            quotedIndex?.let { index ->
+                                quoteJumpScope.launch { transcriptListState.animateScrollToItem(index) }
+                                highlightedIndex = index
+                            }
+                        },
+                        onClear = { quoted = null; quotedIndex = null; highlightedIndex = null },
+                    )
+                }
                 Row(
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1097,6 +1116,8 @@ internal fun SessionDetailScreen(
                                 )
                                 onSend(outgoing)
                                 quoted = null
+                                quotedIndex = null
+                                highlightedIndex = null
                                 // The draft stays until the host accepts it (recovery after a
                                 // process death restores it), so only the queued-row identity
                                 // is recorded here — the acceptance path strips the sent text
