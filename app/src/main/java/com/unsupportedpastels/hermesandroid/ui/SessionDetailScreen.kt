@@ -1164,8 +1164,11 @@ internal fun SessionDetailScreen(
                                 contentAlignment = Alignment.CenterStart,
                             ) {
                                 if (draft.isEmpty()) {
+                                    // 인용이 잡혀 있으면 무엇을 인용하는지 자리표시자로 보여준다.
                                     Text(
-                                        "Message Hermes",
+                                        quoted?.let { quote ->
+                                            "인용 중 · " + quote.text.lineSequence().first().take(32)
+                                        } ?: "Message Hermes",
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.bodyLarge,
                                     )
